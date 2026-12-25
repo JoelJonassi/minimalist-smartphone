@@ -302,45 +302,14 @@ class _MetricsPageState extends State<MetricsPage> {
             )
           else
             SizedBox(
-              height: 112,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: List.generate(values.length, (i) {
-                  final isToday = i == values.length - 1;
-                  final frac = (values[i] / maxVal).clamp(0.05, 1.0);
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: frac,
-                                child: Container(
-                                  width: 14,
-                                  decoration: BoxDecoration(
-                                    color: isToday ? Colors.white : kActiveDay,
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          dText(
-                            labels[i],
-                            size: 11,
-                            color: isToday ? Colors.white : kMuted,
-                            weight: isToday ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
+              height: 150,
+              child: CustomPaint(
+                painter: _TrendChartPainter(
+                  values: values,
+                  labels: labels,
+                  maxValue: maxVal,
+                  accent: widget.accent,
+                ),
               ),
             ),
         ],
@@ -601,4 +570,98 @@ class _MetricsPageState extends State<MetricsPage> {
       ],
     );
   }
+}
+
+class _TrendChartPainter extends CustomPainter {
+  const _TrendChartPainter({
+    required this.values,
+    required this.labels,
+    required this.maxValue,
+    required this.accent,
+  });
+
+  final List<double> values;
+  final List<String> labels;
+  final double maxValue;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    const left = 4.0;
+    const right = 4.0;
+    const top = 8.0;
+    const bottom = 28.0;
+    final chart = Rect.fromLTRB(
+      left,
+      top,
+      size.width - right,
+      size.height - bottom,
+    );
+    final grid = Paint()
+      ..color = Colors.white.withAlpha(20)
+      ..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = chart.top + chart.height * i / 3;
+      canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), grid);
+    }
+    final points = <Offset>[];
+    for (var i = 0; i < values.length; i++) {
+      final x = values.length == 1
+          ? chart.center.dx
+          : chart.left + chart.width * i / (values.length - 1);
+      final y =
+          chart.bottom - (values[i] / maxValue).clamp(0.04, 1.0) * chart.height;
+      points.add(Offset(x, y));
+    }
+    final area = Path()..moveTo(points.first.dx, chart.bottom);
+    for (final point in points) {
+      area.lineTo(point.dx, point.dy);
+    }
+    area
+      ..lineTo(points.last.dx, chart.bottom)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [accent.withAlpha(80), accent.withAlpha(5)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(chart),
+    );
+    final line = Paint()
+      ..color = accent
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(path, line);
+    for (var i = 0; i < points.length; i++) {
+      canvas.drawCircle(
+        points[i],
+        i == points.length - 1 ? 5 : 3.5,
+        Paint()..color = i == points.length - 1 ? Colors.white : accent,
+      );
+      final tp = TextPainter(
+        text: TextSpan(
+          text: labels[i],
+          style: TextStyle(
+            color: i == points.length - 1 ? Colors.white : kMuted,
+            fontSize: 11,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(points[i].dx - tp.width / 2, chart.bottom + 8));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrendChartPainter old) =>
+      old.values != values || old.maxValue != maxValue || old.accent != accent;
 }

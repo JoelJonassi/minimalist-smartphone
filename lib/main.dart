@@ -514,6 +514,7 @@ class _LauncherState extends State<Launcher>
           onOpenGuide: () => openGuide(),
           onOpenSupport: () => openSupport(),
           onOpenBlocker: () => openBlocker(),
+          onOpenMetrics: () => openMetrics(),
           onPickLockBackground: () async {
             await native.invokeMethod('pickLockBackground');
           },
@@ -1360,36 +1361,6 @@ class _LauncherState extends State<Launcher>
           ),
         const Spacer(),
         IconButton(
-          onPressed: openSearchSheet,
-          icon: const Icon(Icons.search, color: Colors.white70, size: 22),
-          tooltip: 'Search',
-        ),
-        IconButton(
-          onPressed: openBlocker,
-          icon: Icon(
-            Icons.lock_clock,
-            color: blockedApps.values.any((b) => b.isActive)
-                ? seasonAccent
-                : Colors.white70,
-            size: 21,
-          ),
-          tooltip: 'Focus Blocker',
-        ),
-        IconButton(
-          onPressed: openMetrics,
-          icon: const Icon(
-            Icons.bar_chart_rounded,
-            color: Colors.white70,
-            size: 22,
-          ),
-          tooltip: 'Metrics',
-        ),
-        IconButton(
-          onPressed: openSupport,
-          icon: Icon(Icons.favorite_border, color: seasonAccent, size: 20),
-          tooltip: 'Support / Donate',
-        ),
-        IconButton(
           onPressed: openSettings,
           icon: const Icon(Icons.tune, color: Colors.white70, size: 21),
           tooltip: 'Preferences',
@@ -1605,35 +1576,47 @@ class _LauncherState extends State<Launcher>
   Widget _buildBottomBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
         children: [
-          IconButton(
-            onPressed: () => native.invokeMethod('phone'),
-            icon: const Icon(
-              Icons.phone_outlined,
-              color: Colors.white70,
-              size: 24,
-            ),
-            tooltip: 'Phone',
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                onPressed: () => native.invokeMethod('phone'),
+                icon: const Icon(
+                  Icons.phone_outlined,
+                  color: Colors.white70,
+                  size: 24,
+                ),
+                tooltip: 'Phone',
+              ),
+              IconButton(
+                onPressed: () => native.invokeMethod('messages'),
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  color: Colors.white70,
+                  size: 23,
+                ),
+                tooltip: 'Messages',
+              ),
+              IconButton(
+                onPressed: () => native.invokeMethod('camera'),
+                icon: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: Colors.white70,
+                  size: 24,
+                ),
+                tooltip: 'Camera',
+              ),
+            ],
           ),
-          IconButton(
-            onPressed: () => native.invokeMethod('messages'),
-            icon: const Icon(
-              Icons.chat_bubble_outline,
-              color: Colors.white70,
-              size: 23,
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              onPressed: openSearchSheet,
+              icon: const Icon(Icons.search, color: Colors.white70, size: 22),
+              tooltip: 'Search',
             ),
-            tooltip: 'Messages',
-          ),
-          IconButton(
-            onPressed: () => native.invokeMethod('camera'),
-            icon: const Icon(
-              Icons.camera_alt_outlined,
-              color: Colors.white70,
-              size: 24,
-            ),
-            tooltip: 'Camera',
           ),
         ],
       ),

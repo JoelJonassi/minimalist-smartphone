@@ -147,6 +147,7 @@ class SettingsPage extends StatefulWidget {
     required this.onOpenGuide,
     required this.onOpenSupport,
     required this.onOpenBlocker,
+    required this.onOpenMetrics,
     required this.onPickLockBackground,
     required this.onClearLockBackground,
     required this.hasCustomLockBackground,
@@ -165,6 +166,7 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenSupport;
   final VoidCallback onOpenBlocker;
+  final VoidCallback onOpenMetrics;
   final VoidCallback onPickLockBackground;
   final VoidCallback onClearLockBackground;
   final bool hasCustomLockBackground;
@@ -491,6 +493,12 @@ class _SettingsPageState extends State<SettingsPage>
             title: 'Block now & Focus schedules',
             subtitle: 'Temporarily block social media or distracting apps',
             onTap: widget.onOpenBlocker,
+          ),
+          _navCard(
+            icon: Icons.bar_chart_rounded,
+            title: 'Digital Wellbeing',
+            subtitle: 'Graphs for screen time, unlocks, and scroll distance',
+            onTap: widget.onOpenMetrics,
           ),
           _toggleCard(
             'Minimalist lock screen',
