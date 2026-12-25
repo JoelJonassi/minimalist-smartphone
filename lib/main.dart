@@ -88,6 +88,8 @@ class _LauncherState extends State<Launcher>
   bool _isLoading = false;
   bool _isResumed = true;
   bool _guidePrompted = false;
+  bool _showAlphabetHint = true;
+  bool _markingAlphabetHint = false;
   int _lastMinute = DateTime.now().minute;
   Timer? clock;
   String? lockBackgroundPath;
@@ -272,6 +274,7 @@ class _LauncherState extends State<Launcher>
       if (needUsage) _lastUsageFetch = DateTime.now();
 
       final loadedPrefs = LauncherPrefs.fromSharedPreferences(prefs);
+      final showAlphabetHint = !(prefs.getBool('seen_alphabet_hint') ?? false);
       setState(() {
         pinned = (prefs.getStringList('pinned') ?? []).toSet();
         paused = (prefs.getStringList('paused') ?? []).toSet();
@@ -306,6 +309,7 @@ class _LauncherState extends State<Launcher>
         }
         isDefaultLauncher = isDefault;
         isLocked = locked;
+        _showAlphabetHint = showAlphabetHint;
       });
       native.invokeMethod('setShowWhenLocked', loadedPrefs.minimalLockScreen);
       _syncSkyAnimation();
@@ -321,6 +325,18 @@ class _LauncherState extends State<Launcher>
     } finally {
       _isLoading = false;
     }
+  }
+
+  void _markAlphabetHintShown() {
+    if (!_showAlphabetHint || _markingAlphabetHint) return;
+    _markingAlphabetHint = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('seen_alphabet_hint', true);
+      if (mounted) setState(() => _showAlphabetHint = false);
+      _markingAlphabetHint = false;
+    });
   }
 
   Future<void> weather() async {
@@ -1557,10 +1573,11 @@ class _LauncherState extends State<Launcher>
         .where((a) => pinned.contains(a['id']))
         .take(userPrefs.maxPinned)
         .toList();
+    if (favs.isEmpty && _showAlphabetHint) _markAlphabetHintShown();
     return ListView(
       padding: const EdgeInsets.only(top: 12, bottom: 12),
       children: [
-        if (favs.isEmpty)
+        if (favs.isEmpty && _showAlphabetHint)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Text(
@@ -1568,6 +1585,8 @@ class _LauncherState extends State<Launcher>
               style: grey,
             ),
           )
+        else if (favs.isEmpty)
+          const SizedBox.shrink()
         else
           ...favs.map((a) => appRow(a, fontSize: 21)),
       ],
