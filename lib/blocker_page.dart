@@ -1734,11 +1734,18 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
   bool _ready = false;
   bool _working = false;
   String? _error;
+  late final int _challengeA;
+  late final int _challengeB;
+  bool _showChallenge = false;
+  final _challengeAnswer = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final seed = widget.pkg.codeUnits.fold<int>(0, (sum, code) => sum + code);
+    _challengeA = 7 + seed % 8;
+    _challengeB = 3 + seed % 7;
     _begin();
   }
 
@@ -1784,11 +1791,18 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
     _timer?.cancel();
     blockChannel.invokeMethod('cancelUnblock', widget.pkg);
     _sentence.dispose();
+    _challengeAnswer.dispose();
     super.dispose();
   }
 
-  Future<void> _finish() async {
-    if (!_ready || _working) return;
+  Future<void> _finish({bool challenge = false}) async {
+    if ((!_ready && !challenge) || _working) return;
+    if (challenge &&
+        int.tryParse(_challengeAnswer.text.trim()) !=
+            _challengeA + _challengeB) {
+      setState(() => _error = 'That answer is not correct. Try again.');
+      return;
+    }
     setState(() {
       _working = true;
       _error = null;
@@ -1796,6 +1810,7 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
     final result = await blockChannel.invokeMethod<Map>('finishUnblock', {
       'package': widget.pkg,
       'sentence': _sentence.text,
+      'challenge': challenge,
     });
     if (!mounted) return;
     if (result?['success'] == true) {
@@ -1825,6 +1840,19 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
             OutlinedButton(
               onPressed: _working ? null : _finish,
               child: const Text('Unblock'),
+            ),
+          ],
+          if (!_ready) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _working
+                  ? null
+                  : () => setState(() {
+                      _showChallenge = true;
+                      _error = null;
+                    }),
+              icon: const Icon(Icons.psychology_outlined),
+              label: const Text('Complete a challenge to unblock early'),
             ),
           ],
         ],
@@ -1883,6 +1911,55 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
             ),
           ),
         ],
+        if (_showChallenge && !_ready)
+          dCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                dText(
+                  'Early-unblock challenge',
+                  size: 15,
+                  weight: FontWeight.w700,
+                ),
+                const SizedBox(height: 8),
+                dText('Solve this without pasting:', size: 13, color: kMuted),
+                const SizedBox(height: 8),
+                dText(
+                  '$_challengeA + $_challengeB = ?',
+                  size: 26,
+                  weight: FontWeight.w800,
+                ),
+                TextField(
+                  controller: _challengeAnswer,
+                  keyboardType: TextInputType.number,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction((oldValue, newValue) {
+                      if (newValue.text.length - oldValue.text.length > 1)
+                        return oldValue;
+                      return newValue;
+                    }),
+                  ],
+                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                  decoration: const InputDecoration(
+                    hintText: 'Your answer',
+                    hintStyle: TextStyle(color: kMuted),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _working ? null : () => _finish(challenge: true),
+                  child: const Text('Submit challenge'),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 6),
+                  dText(_error!, size: 13, color: Colors.redAccent),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }

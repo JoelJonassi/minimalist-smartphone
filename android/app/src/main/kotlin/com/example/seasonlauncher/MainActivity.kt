@@ -229,7 +229,12 @@ class MainActivity : FlutterActivity() {
                     "finishUnblock" -> {
                         val args = call.arguments as Map<*, *>
                         val pkg = args["package"] as String
-                        val success = FocusBlocks.finishUnblock(this, pkg, args["sentence"] as String)
+                        val success = FocusBlocks.finishUnblock(
+                            this,
+                            pkg,
+                            args["sentence"] as String,
+                            (args["challenge"] as? Boolean) ?: false
+                        )
                         result.success(mapOf("success" to success, "blocks" to getBlockedApps()["blocks"]))
                     }
                     "isDefaultLauncher" -> runAsync(result) { isDefaultLauncher() }

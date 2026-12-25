@@ -90,9 +90,22 @@ object FocusBlocks {
         prefs(context).edit().remove("wait_$pkg").remove("wait_boot_$pkg").commit()
     }
 
-    @Synchronized fun finishUnblock(context: Context, pkg: String, sentence: String): Boolean {
+    @Synchronized fun finishUnblock(
+        context: Context,
+        pkg: String,
+        sentence: String,
+        challenge: Boolean = false
+    ): Boolean {
         if (remaining(context, pkg) == 0L) return true
-        if (strict(context, pkg) || waitRemaining(context, pkg) != 0L) return false
+        if (strict(context, pkg)) return false
+        if (!challenge && waitRemaining(context, pkg) != 0L) return false
+        if (challenge) {
+            val p = prefs(context)
+            val dayKey = "unblocks_${today()}"
+            p.edit().putInt(dayKey, p.getInt(dayKey, 0) + 1).commit()
+            clear(context, pkg)
+            return true
+        }
         val words = sentence.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.size < 5 || sentence.trim().length < 20 || !sentence.trim().last().let { it == '.' || it == '!' || it == '?' }) return false
         val p = prefs(context)
