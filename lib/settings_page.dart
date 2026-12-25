@@ -142,6 +142,7 @@ class SettingsPage extends StatefulWidget {
     required this.onOpenHomeSettings,
     required this.onOpenUsageSettings,
     required this.onOpenAccessibilitySettings,
+    required this.onOpenAppPermissions,
     required this.onRequestCalendarPermission,
     required this.onOpenGuide,
     required this.onOpenSupport,
@@ -159,6 +160,7 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onOpenHomeSettings;
   final VoidCallback onOpenUsageSettings;
   final VoidCallback onOpenAccessibilitySettings;
+  final VoidCallback onOpenAppPermissions;
   final VoidCallback onRequestCalendarPermission;
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenSupport;
@@ -605,6 +607,12 @@ class _SettingsPageState extends State<SettingsPage>
         ],
         if (_settingsTab == 2) ...[
           _section('SYSTEM'),
+          _navCard(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Android app permissions',
+            subtitle: 'Location and Calendar access for weather and events',
+            onTap: widget.onOpenAppPermissions,
+          ),
           _navCard(
             title: 'Default home app',
             subtitle: widget.isDefaultLauncher

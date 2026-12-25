@@ -508,6 +508,7 @@ class _LauncherState extends State<Launcher>
           onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
           onOpenAccessibilitySettings: () =>
               native.invokeMethod('accessibilitySettings'),
+          onOpenAppPermissions: () => native.invokeMethod('appPermissions'),
           onRequestCalendarPermission: () =>
               native.invokeMethod('requestCalendarPermission'),
           onOpenGuide: () => openGuide(),

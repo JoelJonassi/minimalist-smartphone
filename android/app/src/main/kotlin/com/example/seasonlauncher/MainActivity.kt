@@ -292,6 +292,10 @@ class MainActivity : FlutterActivity() {
                             "calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
                             "usageSettings" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                             "accessibilitySettings" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            "appPermissions" -> Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            )
                             "homeSettings" -> Intent(Settings.ACTION_HOME_SETTINGS)
                             "appInfo" -> Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
