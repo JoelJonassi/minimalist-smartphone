@@ -38,6 +38,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import org.json.JSONArray
 
 class MainActivity : FlutterActivity() {
     private companion object {
@@ -259,6 +260,42 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                         edit.apply()
+                        result.success(null)
+                    }
+                    "notificationSettings" -> {
+                        startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                        result.success(null)
+                    }
+                    "getSavedNotifications" -> {
+                        val raw = getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE)
+                            .getString(NotificationCaptureService.STORE, "[]") ?: "[]"
+                        val json = JSONArray(raw)
+                        val list = ArrayList<Map<String, Any?>>()
+                        for (i in 0 until json.length()) {
+                            val item = json.getJSONObject(i)
+                            list.add(mapOf("id" to item.optString("id"), "package" to item.optString("package"),
+                                "title" to item.optString("title"), "text" to item.optString("text"), "time" to item.optLong("time")))
+                        }
+                        result.success(list)
+                    }
+                    "setNotificationFilters" -> {
+                        val filters = (call.arguments as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+                        getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE).edit()
+                            .putStringSet(NotificationCaptureService.FILTERS, filters).apply()
+                        result.success(null)
+                    }
+                    "clearSavedNotification" -> {
+                        val id = call.arguments as String
+                        val prefs = getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE)
+                        val old = JSONArray(prefs.getString(NotificationCaptureService.STORE, "[]") ?: "[]")
+                        val next = JSONArray()
+                        for (i in 0 until old.length()) if (old.getJSONObject(i).optString("id") != id) next.put(old.getJSONObject(i))
+                        prefs.edit().putString(NotificationCaptureService.STORE, next.toString()).apply()
+                        result.success(null)
+                    }
+                    "openSavedNotification" -> {
+                        val pkg = call.arguments as String
+                        packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
                         result.success(null)
                     }
                     "getLockBackgroundPath" -> result.success(lockBackgroundFile().takeIf { it.exists() }?.absolutePath)

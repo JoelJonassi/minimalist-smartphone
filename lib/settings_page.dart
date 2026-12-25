@@ -171,6 +171,7 @@ class SettingsPage extends StatefulWidget {
     required this.onOpenUsageSettings,
     required this.onOpenAccessibilitySettings,
     required this.onOpenAppPermissions,
+    required this.onOpenNotificationSettings,
     required this.onRequestCalendarPermission,
     required this.onOpenGuide,
     required this.onOpenSupport,
@@ -191,6 +192,7 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onOpenUsageSettings;
   final VoidCallback onOpenAccessibilitySettings;
   final VoidCallback onOpenAppPermissions;
+  final VoidCallback onOpenNotificationSettings;
   final VoidCallback onRequestCalendarPermission;
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenSupport;
@@ -658,6 +660,20 @@ class _SettingsPageState extends State<SettingsPage>
             onTap: widget.onOpenAppPermissions,
           ),
           _navCard(
+            icon: Icons.notifications_none,
+            title: 'Notification inbox',
+            subtitle:
+                'Choose apps, save notifications, and clear the status bar',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => NotificationInboxPage(
+                  apps: widget.apps,
+                  onOpenAccess: widget.onOpenNotificationSettings,
+                ),
+              ),
+            ),
+          ),
+          _navCard(
             title: 'Default home app',
             subtitle: widget.isDefaultLauncher
                 ? 'Minimalist Smartphone is active'
@@ -716,6 +732,154 @@ class _SettingsPageState extends State<SettingsPage>
           ),
         );
       },
+    );
+  }
+}
+
+class NotificationInboxPage extends StatefulWidget {
+  const NotificationInboxPage({
+    super.key,
+    required this.apps,
+    required this.onOpenAccess,
+  });
+  final List<Map<String, String>> apps;
+  final VoidCallback onOpenAccess;
+  @override
+  State<NotificationInboxPage> createState() => _NotificationInboxPageState();
+}
+
+class _NotificationInboxPageState extends State<NotificationInboxPage> {
+  List<Map<String, dynamic>> _items = [];
+  final Set<String> _filters = {};
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final raw =
+        await _settingsChannel.invokeListMethod<Map>('getSavedNotifications') ??
+        [];
+    if (!mounted) return;
+    setState(() {
+      _items = raw.map((e) => Map<String, dynamic>.from(e)).toList();
+      _loaded = true;
+    });
+  }
+
+  Future<void> _saveFilters() async => _settingsChannel.invokeMethod(
+    'setNotificationFilters',
+    _filters.toList(),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final item in _items)
+      grouped.putIfAbsent(item['package'] as String, () => []).add(item);
+    return DesignScreen(
+      title: 'Notification inbox',
+      children: [
+        dText(
+          'Notification text stays on this phone. Calls, alarms, and security messages are always left in the system shade.',
+          size: 14,
+          color: kMuted,
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onOpenAccess,
+          icon: const Icon(Icons.settings_outlined),
+          label: const Text('Enable Notification Access'),
+        ),
+        dCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              dText(
+                'Filter notifications from these apps',
+                size: 15,
+                weight: FontWeight.w700,
+              ),
+              const SizedBox(height: 8),
+              for (final app
+                  in widget.apps
+                      .where((a) => a['protected'] != 'true')
+                      .take(40))
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(app['name'] ?? app['id'] ?? ''),
+                  value: _filters.contains(app['id']),
+                  onChanged: (value) {
+                    setState(
+                      () => value == true
+                          ? _filters.add(app['id']!)
+                          : _filters.remove(app['id']),
+                    );
+                    _saveFilters();
+                  },
+                ),
+            ],
+          ),
+        ),
+        if (_loaded && _items.isEmpty)
+          dCard(
+            child: dText(
+              'No saved notifications yet.',
+              size: 14,
+              color: kMuted,
+            ),
+          ),
+        for (final group in grouped.entries) ...[
+          _notificationAppName(group.key),
+          for (final item in group.value)
+            Dismissible(
+              key: ValueKey(item['id']),
+              direction: DismissDirection.horizontal,
+              onDismissed: (_) async {
+                await _settingsChannel.invokeMethod(
+                  'clearSavedNotification',
+                  item['id'],
+                );
+                setState(
+                  () => _items.removeWhere((e) => e['id'] == item['id']),
+                );
+              },
+              child: InkWell(
+                onTap: () => _settingsChannel.invokeMethod(
+                  'openSavedNotification',
+                  item['package'],
+                ),
+                child: dCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      dText(
+                        item['title'] as String,
+                        size: 15,
+                        weight: FontWeight.w700,
+                      ),
+                      if ((item['text'] as String).isNotEmpty)
+                        dText(item['text'] as String, size: 14, color: kMuted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _notificationAppName(String pkg) {
+    final matches = widget.apps.where((a) => a['id'] == pkg).toList();
+    return dText(
+      matches.isEmpty ? pkg : (matches.first['name'] ?? pkg),
+      size: 12,
+      color: kMuted,
+      weight: FontWeight.w700,
     );
   }
 }
