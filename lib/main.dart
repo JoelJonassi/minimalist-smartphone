@@ -2092,11 +2092,10 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
                     borderRadius: BorderRadius.circular(20),
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: mathResult));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Copied $mathResult'),
-                          duration: const Duration(seconds: 1),
-                        ),
+                      showMinimalToast(
+                        context,
+                        'Copied $mathResult',
+                        icon: Icons.copy,
                       );
                     },
                     child: dCard(

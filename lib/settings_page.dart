@@ -210,6 +210,7 @@ class _SettingsPageState extends State<SettingsPage>
     setState(() => _prefs = next);
     next.save();
     widget.onChanged(next);
+    showMinimalToast(context, 'Preference saved');
   }
 
   Widget _section(String title) => Padding(

@@ -83,11 +83,10 @@ class _SupportPageState extends State<SupportPage> {
       bottom: OutlinedButton.icon(
         onPressed: () {
           Clipboard.setData(const ClipboardData(text: kPayPalUrl));
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('PayPal donation link copied'),
-              duration: Duration(seconds: 2),
-            ),
+          showMinimalToast(
+            context,
+            'PayPal donation link copied',
+            icon: Icons.copy,
           );
         },
         icon: const Icon(Icons.copy, size: 17),

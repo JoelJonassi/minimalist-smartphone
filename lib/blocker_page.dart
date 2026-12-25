@@ -311,13 +311,10 @@ class _BlockerPageState extends State<BlockerPage> {
     );
     if (!mounted) return;
     setState(() => _blocks = updated);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Blocked ${_selected.length} app${_selected.length == 1 ? '' : 's'} for ${step.label}',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    showMinimalToast(
+      context,
+      'Blocked ${_selected.length} app${_selected.length == 1 ? '' : 's'} for ${step.label}',
+      icon: Icons.lock_outline,
     );
   }
 
@@ -671,13 +668,10 @@ class _BlockerPageState extends State<BlockerPage> {
                             ..clear()
                             ..add(entry.key);
                         });
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Selected for extension. Slide to block to extend.',
-                            ),
-                            duration: Duration(seconds: 2),
-                          ),
+                        showMinimalToast(
+                          context,
+                          'Selected for extension. Slide to extend.',
+                          icon: Icons.update,
                         );
                       },
                       child: Column(
