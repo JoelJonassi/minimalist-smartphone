@@ -26,6 +26,7 @@ class LauncherPrefs {
     this.showAlphabet = true,
     this.minimalLockScreen = true,
     this.dailyAppLimits = const {},
+    this.monochromeColors = false,
   });
 
   final String seasonMode;
@@ -46,6 +47,7 @@ class LauncherPrefs {
   final bool showAlphabet;
   final bool minimalLockScreen;
   final Map<String, int> dailyAppLimits;
+  final bool monochromeColors;
 
   static String _migrateAtmosphere(String? raw, String fallback) {
     if (raw == 'winter') return 'snow';
@@ -78,6 +80,7 @@ class LauncherPrefs {
         dailyAppLimits: _readDailyAppLimits(
           p.getString('pref_daily_app_limits'),
         ),
+        monochromeColors: p.getBool('pref_monochrome_colors') ?? false,
       );
 
   static Map<String, int> _readDailyAppLimits(String? raw) {
@@ -109,6 +112,7 @@ class LauncherPrefs {
     await p.setBool('pref_show_alphabet', showAlphabet);
     await p.setBool('pref_minimal_lock_screen', minimalLockScreen);
     await p.setString('pref_daily_app_limits', jsonEncode(dailyAppLimits));
+    await p.setBool('pref_monochrome_colors', monochromeColors);
   }
 
   LauncherPrefs copyWith({
@@ -130,6 +134,7 @@ class LauncherPrefs {
     bool? showAlphabet,
     bool? minimalLockScreen,
     Map<String, int>? dailyAppLimits,
+    bool? monochromeColors,
   }) => LauncherPrefs(
     seasonMode: seasonMode ?? this.seasonMode,
     lockAtmosphere: lockAtmosphere ?? this.lockAtmosphere,
@@ -149,6 +154,7 @@ class LauncherPrefs {
     showAlphabet: showAlphabet ?? this.showAlphabet,
     minimalLockScreen: minimalLockScreen ?? this.minimalLockScreen,
     dailyAppLimits: dailyAppLimits ?? this.dailyAppLimits,
+    monochromeColors: monochromeColors ?? this.monochromeColors,
   );
 }
 
@@ -381,6 +387,12 @@ class _SettingsPageState extends State<SettingsPage>
               ('none', 'Text only'),
             ],
             onSelect: (v) => _update(_prefs.copyWith(iconStyle: v)),
+          ),
+          _toggleCard(
+            'Monochrome colors',
+            'Use only black, white, and gray across the launcher',
+            _prefs.monochromeColors,
+            (v) => _update(_prefs.copyWith(monochromeColors: v)),
           ),
           _toggleCard(
             'Wave alphabet rail',

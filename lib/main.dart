@@ -430,6 +430,7 @@ class _LauncherState extends State<Launcher>
   }
 
   Color get seasonAccent {
+    if (userPrefs.monochromeColors) return Colors.white;
     switch (activeAtmosphere) {
       case 'snow':
         return const Color(0xffa9d6ff);
@@ -1587,7 +1588,7 @@ class _LauncherState extends State<Launcher>
               child: Container(
                 width: constraints.maxWidth / 3,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(14),
+                  color: Colors.transparent,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: IconButton(
