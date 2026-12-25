@@ -188,10 +188,26 @@ class MainActivity : FlutterActivity() {
                         runAsync(result) { startFocusBlock(pkgs, durationMin, strict, untilMidnight) }
                     }
                     "unblockApp" -> {
-                        val pkg = call.arguments as String
-                        runAsync(result) { unblockApp(pkg) }
+                        result.error("unblock", "Use the normal mode waiting step", null)
                     }
-                    "clearBlocks" -> runAsync(result) { clearNonStrictBlocks() }
+                    "beginUnblock" -> {
+                        val pkg = call.arguments as String
+                        result.success(FocusBlocks.beginUnblock(this, pkg))
+                    }
+                    "unblockWaitRemaining" -> {
+                        val pkg = call.arguments as String
+                        result.success(FocusBlocks.waitRemaining(this, pkg))
+                    }
+                    "cancelUnblock" -> {
+                        FocusBlocks.cancelUnblock(this, call.arguments as String)
+                        result.success(null)
+                    }
+                    "finishUnblock" -> {
+                        val args = call.arguments as Map<*, *>
+                        val pkg = args["package"] as String
+                        val success = FocusBlocks.finishUnblock(this, pkg, args["sentence"] as String)
+                        result.success(mapOf("success" to success, "blocks" to getBlockedApps()["blocks"]))
+                    }
                     "isDefaultLauncher" -> runAsync(result) { isDefaultLauncher() }
                     "isLocked" -> result.success(isDeviceLocked())
                     "setShowWhenLocked" -> {
@@ -262,22 +278,17 @@ class MainActivity : FlutterActivity() {
 
     private fun getBlockedApps(): Map<String, Any> {
         val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
         val active = HashMap<String, Map<String, Any>>()
-        val editor = prefs.edit()
-        var dirty = false
         for ((key, value) in prefs.all) {
             if (!key.startsWith("block_") || value !is Long) continue
             val pkg = key.removePrefix("block_")
-            if (value > now) {
+            val remaining = FocusBlocks.remaining(this, pkg)
+            if (remaining > 0L) {
                 val strict = prefs.getBoolean("strict_$pkg", false)
-                active[pkg] = mapOf("untilMs" to value, "strict" to strict)
-            } else {
-                editor.remove(key).remove("strict_$pkg")
-                dirty = true
+                active[pkg] = mapOf("untilMs" to System.currentTimeMillis() + remaining,
+                    "remainingMs" to remaining, "strict" to strict)
             }
         }
-        if (dirty) editor.apply()
         return mapOf(
             "serviceEnabled" to isScrollServiceEnabled(),
             "blocks" to active
@@ -290,53 +301,21 @@ class MainActivity : FlutterActivity() {
         strict: Boolean,
         untilMidnight: Boolean
     ): Map<String, Any> {
-        val untilMs = if (untilMidnight) {
+        val durationMs = if (untilMidnight) {
             Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
+            }.timeInMillis - System.currentTimeMillis()
         } else {
-            System.currentTimeMillis() + durationMinutes.coerceAtLeast(1) * 60_000L
+            durationMinutes.coerceAtLeast(1) * 60_000L
         }
-        val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
         for (pkg in packages) {
-            if (pkg == packageName) continue
-            val existing = prefs.getLong("block_$pkg", 0L)
-            val existingStrict = prefs.getBoolean("strict_$pkg", false)
-            editor.putLong("block_$pkg", maxOf(existing, untilMs))
-            editor.putBoolean("strict_$pkg", existingStrict || strict)
+            if (FocusBlocks.protected(this, pkg)) continue
+            FocusBlocks.start(this, pkg, durationMs.coerceAtLeast(60_000L), strict)
         }
-        editor.apply()
-        return getBlockedApps()
-    }
-
-    private fun unblockApp(pkg: String): Map<String, Any> {
-        val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
-        val untilMs = prefs.getLong("block_$pkg", 0L)
-        val strict = prefs.getBoolean("strict_$pkg", false)
-        if (!strict || System.currentTimeMillis() >= untilMs) {
-            prefs.edit().remove("block_$pkg").remove("strict_$pkg").apply()
-        }
-        return getBlockedApps()
-    }
-
-    private fun clearNonStrictBlocks(): Map<String, Any> {
-        val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val editor = prefs.edit()
-        for ((key, value) in prefs.all) {
-            if (!key.startsWith("block_") || value !is Long) continue
-            val pkg = key.removePrefix("block_")
-            val strict = prefs.getBoolean("strict_$pkg", false)
-            if (!strict || now >= value) {
-                editor.remove(key).remove("strict_$pkg")
-            }
-        }
-        editor.apply()
         return getBlockedApps()
     }
 
@@ -563,7 +542,7 @@ class MainActivity : FlutterActivity() {
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packageManager.queryIntentActivities(main, 0)
             .map { mapOf("id" to it.activityInfo.packageName, "name" to it.loadLabel(packageManager).toString()) }
-            .filter { it["id"] != packageName }
+            .filter { !FocusBlocks.protected(this, it["id"] ?: "") }
             .distinctBy { it["id"] }
     }
 

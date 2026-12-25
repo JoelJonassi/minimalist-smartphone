@@ -35,32 +35,24 @@ class ScrollTrackerService : AccessibilityService() {
     }
 
     private fun handleWindowChanged(pkg: String) {
+        if (FocusBlocks.protected(this, pkg)) return
         val prefs = getSharedPreferences(BLOCKER_PREFS, Context.MODE_PRIVATE)
-        val untilMs = prefs.getLong("block_$pkg", 0L)
-        if (untilMs <= 0L) return
+        val remaining = FocusBlocks.remaining(this, pkg)
+        if (remaining <= 0L) return
+        val now = android.os.SystemClock.elapsedRealtime()
 
-        val now = System.currentTimeMillis()
-        if (now >= untilMs) {
-            // Expired — clean up automatically
-            prefs.edit()
-                .remove("block_$pkg")
-                .remove("strict_$pkg")
-                .apply()
-            return
-        }
-
-        // Debounce repeated window events for the same app within 1.2s
+        // Always leave the blocked app, even when it is relaunched quickly.
+        performGlobalAction(GLOBAL_ACTION_HOME)
         if (pkg == lastInterceptPkg && (now - lastInterceptAt) < 1200L) return
         lastInterceptPkg = pkg
         lastInterceptAt = now
 
         val strict = prefs.getBoolean("strict_$pkg", false)
-        performGlobalAction(GLOBAL_ACTION_HOME)
 
         val shield = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_BLOCKED_PKG, pkg)
-            putExtra(EXTRA_BLOCKED_UNTIL, untilMs)
+            putExtra(EXTRA_BLOCKED_UNTIL, System.currentTimeMillis() + remaining)
             putExtra(EXTRA_BLOCKED_STRICT, strict)
         }
         try {

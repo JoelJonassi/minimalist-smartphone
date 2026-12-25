@@ -120,7 +120,7 @@ class _LauncherState extends State<Launcher>
           final id = (map['id'] as String?) ?? '';
           final untilMs = (map['untilMs'] as num?)?.toInt() ?? 0;
           final strict = (map['strict'] as bool?) ?? false;
-          if (id.isNotEmpty && untilMs > DateTime.now().millisecondsSinceEpoch) {
+          if (id.isNotEmpty) {
             _showBlockedShield(id, untilMs, strict);
           }
         }
@@ -165,6 +165,7 @@ class _LauncherState extends State<Launcher>
 
   void goHome() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     if (browsingAllApps || activeLetter != null || scrubbingAlphabet) {
       setState(() {
         browsingAllApps = false;
@@ -451,9 +452,10 @@ class _LauncherState extends State<Launcher>
     raw.forEach((k, v) {
       if (k is String && v is Map) {
         final until = (v['untilMs'] as num?)?.toInt() ?? 0;
+        final remaining = (v['remainingMs'] as num?)?.toInt() ?? 0;
         final strict = (v['strict'] as bool?) ?? false;
-        if (until > DateTime.now().millisecondsSinceEpoch) {
-          result[k] = BlockedAppEntry(untilMs: until, strict: strict);
+        if (remaining > 0) {
+          result[k] = BlockedAppEntry(untilMs: until, strict: strict, initialRemainingMs: remaining);
         }
       }
     });
@@ -474,11 +476,12 @@ class _LauncherState extends State<Launcher>
       await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => BlockedAppShieldScreen(
           appName: _appNameFor(pkg),
+          pkg: pkg,
           untilMs: untilMs,
           strict: strict,
           accent: seasonAccent,
           onUnblockEarly: () async {
-            final res = await native.invokeMethod<Map>('unblockApp', pkg);
+            final res = await native.invokeMethod<Map>('getBlockedApps');
             if (mounted && res != null) {
               setState(() => blockedApps = _parseBlockedMap(res['blocks'] as Map?));
             }
@@ -509,13 +512,7 @@ class _LauncherState extends State<Launcher>
           return parsed;
         },
         onUnblock: (pkg) async {
-          final res = await native.invokeMethod<Map>('unblockApp', pkg);
-          final parsed = _parseBlockedMap(res?['blocks'] as Map?);
-          if (mounted) setState(() => blockedApps = parsed);
-          return parsed;
-        },
-        onClearAll: () async {
-          final res = await native.invokeMethod<Map>('clearBlocks');
+          final res = await native.invokeMethod<Map>('getBlockedApps');
           final parsed = _parseBlockedMap(res?['blocks'] as Map?);
           if (mounted) setState(() => blockedApps = parsed);
           return parsed;

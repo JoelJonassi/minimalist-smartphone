@@ -161,9 +161,28 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver {
   late LauncherPrefs _prefs = widget.prefs;
   late final List<Map<String, String>> _hidden = List.of(widget.hiddenApps);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   void _update(LauncherPrefs next) {
     setState(() => _prefs = next);
@@ -496,7 +515,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
             title: const Text('Scroll distance tracker', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Accessibility service (scroll events only, stays on device)', style: TextStyle(fontSize: 13, color: Colors.white60)),
+            subtitle: const Text('Focus blocking and scroll tracking (stays on device)', style: TextStyle(fontSize: 13, color: Colors.white60)),
             trailing: const Icon(Icons.chevron_right, color: Colors.white60),
             onTap: widget.onOpenAccessibilitySettings,
           ),

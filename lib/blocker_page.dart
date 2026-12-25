@@ -1,5 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+const blockChannel = MethodChannel('launcher');
+const unbreakablePackages = {
+  'com.android.settings', 'com.google.android.settings',
+  'com.android.phone', 'com.google.android.dialer',
+};
 
 /// Well-known social media & distracting video/feed package IDs for one-tap selection.
 const kSocialMediaPackages = <String>{
@@ -24,12 +31,15 @@ const kSocialMediaPackages = <String>{
 };
 
 class BlockedAppEntry {
-  const BlockedAppEntry({required this.untilMs, required this.strict});
+  BlockedAppEntry({required this.untilMs, required this.strict, required this.initialRemainingMs})
+      : _watch = Stopwatch()..start();
   final int untilMs;
   final bool strict;
+  final int initialRemainingMs;
+  final Stopwatch _watch;
 
-  bool get isActive => untilMs > DateTime.now().millisecondsSinceEpoch;
-  int get remainingMs => (untilMs - DateTime.now().millisecondsSinceEpoch).clamp(0, 1 << 50);
+  bool get isActive => remainingMs > 0;
+  int get remainingMs => (initialRemainingMs - _watch.elapsedMilliseconds).clamp(0, 1 << 50);
 }
 
 String formatRemainingMs(int ms) {
@@ -52,7 +62,6 @@ class BlockerPage extends StatefulWidget {
     required this.accent,
     required this.onStartBlock,
     required this.onUnblock,
-    required this.onClearAll,
     required this.onOpenAccessibility,
   });
 
@@ -67,7 +76,6 @@ class BlockerPage extends StatefulWidget {
     bool untilMidnight,
   ) onStartBlock;
   final Future<Map<String, BlockedAppEntry>> Function(String pkg) onUnblock;
-  final Future<Map<String, BlockedAppEntry>> Function() onClearAll;
   final VoidCallback onOpenAccessibility;
 
   @override
@@ -152,7 +160,6 @@ class _BlockerPageState extends State<BlockerPage> {
   Widget build(BuildContext context) {
     final activeEntries = _blocks.entries.where((e) => e.value.isActive).toList()
       ..sort((a, b) => a.value.untilMs.compareTo(b.value.untilMs));
-    final hasUnblockable = activeEntries.any((e) => !e.value.strict);
     final socialApps = _installedSocial;
     final filteredApps = _search.trim().isEmpty
         ? widget.apps
@@ -225,6 +232,15 @@ class _BlockerPageState extends State<BlockerPage> {
               final b = entry.value;
               return ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                onTap: () {
+                  setState(() {
+                    _selected.clear();
+                    _selected.add(pkg);
+                  });
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Selected for extension. Choose a duration below, then start the block.'),
+                  ));
+                },
                 leading: Icon(
                   b.strict ? Icons.lock : Icons.lock_clock,
                   color: widget.accent,
@@ -235,34 +251,25 @@ class _BlockerPageState extends State<BlockerPage> {
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w300),
                 ),
                 subtitle: Text(
-                  '${formatRemainingMs(b.remainingMs)} remaining${b.strict ? ' · Strict' : ''}',
+                  '${formatRemainingMs(b.remainingMs)} remaining${b.strict ? ' · Strict' : ''} · Tap to extend',
                   style: const TextStyle(color: Colors.white60, fontSize: 12),
                 ),
                 trailing: b.strict
                     ? const Text('Locked', style: TextStyle(color: Colors.white38, fontSize: 12))
                     : TextButton(
                         onPressed: () async {
-                          final updated = await widget.onUnblock(pkg);
-                          if (mounted) setState(() => _blocks = updated);
+                          final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                            builder: (_) => NormalUnblockScreen(pkg: pkg, appName: _appName(pkg)),
+                          ));
+                          if (done == true && mounted) {
+                            final updated = await widget.onUnblock(pkg);
+                            if (mounted) setState(() => _blocks = updated);
+                          }
                         },
                         child: const Text('Unblock', style: TextStyle(color: Colors.white70)),
                       ),
               );
             }),
-            if (hasUnblockable)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () async {
-                      final updated = await widget.onClearAll();
-                      if (mounted) setState(() => _blocks = updated);
-                    },
-                    child: const Text('End non-strict blocks', style: TextStyle(color: Colors.white60)),
-                  ),
-                ),
-              ),
           ],
           _section('DURATION'),
           Padding(
@@ -301,7 +308,7 @@ class _BlockerPageState extends State<BlockerPage> {
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
             title: const Text('Strict mode', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Cannot cancel early until the timer ends', style: TextStyle(color: Colors.white60, fontSize: 12)),
+            subtitle: const Text('Can extend, but cannot end early. Accessibility can still be disabled, the app uninstalled, or safe mode used.', style: TextStyle(color: Colors.white60, fontSize: 12)),
             value: _strictMode,
             activeThumbColor: Colors.black,
             activeTrackColor: Colors.white,
@@ -397,7 +404,7 @@ class _BlockerPageState extends State<BlockerPage> {
               subtitle: isSocial
                   ? Text('Social media', style: TextStyle(color: widget.accent.withAlpha(200), fontSize: 12))
                   : null,
-              onChanged: (v) {
+              onChanged: unbreakablePackages.contains(id) ? null : (v) {
                 setState(() {
                   if (v == true) {
                     _selected.add(id);
@@ -419,6 +426,7 @@ class BlockedAppShieldScreen extends StatefulWidget {
   const BlockedAppShieldScreen({
     super.key,
     required this.appName,
+    required this.pkg,
     required this.untilMs,
     required this.strict,
     required this.accent,
@@ -426,6 +434,7 @@ class BlockedAppShieldScreen extends StatefulWidget {
   });
 
   final String appName;
+  final String pkg;
   final int untilMs;
   final bool strict;
   final Color accent;
@@ -437,18 +446,26 @@ class BlockedAppShieldScreen extends StatefulWidget {
 
 class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
   Timer? _timer;
+  int _remaining = 0;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (DateTime.now().millisecondsSinceEpoch >= widget.untilMs) {
-        Navigator.of(context).pop();
-      } else {
-        setState(() {});
-      }
-    });
+    _remaining = (widget.untilMs - DateTime.now().millisecondsSinceEpoch).clamp(0, 1 << 50);
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    final data = await blockChannel.invokeMethod<Map>('getBlockedApps');
+    if (!mounted) return;
+    final blocks = data?['blocks'] as Map?;
+    final entry = blocks?[widget.pkg] as Map?;
+    if (entry == null) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _remaining = (entry['remainingMs'] as num).toInt());
+    }
   }
 
   @override
@@ -459,7 +476,7 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rem = (widget.untilMs - DateTime.now().millisecondsSinceEpoch).clamp(0, 1 << 50);
+    final rem = _remaining;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -519,8 +536,13 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
                 const SizedBox(height: 10),
                 TextButton(
                   onPressed: () async {
-                    await widget.onUnblockEarly();
-                    if (context.mounted) Navigator.of(context).pop();
+                    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                      builder: (_) => NormalUnblockScreen(pkg: widget.pkg, appName: widget.appName),
+                    ));
+                    if (done == true) {
+                      await widget.onUnblockEarly();
+                      if (context.mounted) Navigator.of(context).pop();
+                    }
                   },
                   child: const Text('Unblock early', style: TextStyle(color: Colors.white54)),
                 ),
@@ -531,4 +553,126 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
       ),
     );
   }
+}
+
+class NormalUnblockScreen extends StatefulWidget {
+  const NormalUnblockScreen({super.key, required this.pkg, required this.appName});
+  final String pkg;
+  final String appName;
+
+  @override
+  State<NormalUnblockScreen> createState() => _NormalUnblockScreenState();
+}
+
+class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsBindingObserver {
+  final _sentence = TextEditingController();
+  Timer? _timer;
+  int _remaining = 60 * 1000;
+  bool _ready = false;
+  bool _working = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _begin();
+  }
+
+  Future<void> _begin() async {
+    final ms = await blockChannel.invokeMethod<int>('beginUnblock', widget.pkg) ?? 0;
+    if (!mounted) return;
+    if (ms == 0) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    setState(() => _remaining = ms);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  Future<void> _tick() async {
+    final ms = await blockChannel.invokeMethod<int>('unblockWaitRemaining', widget.pkg);
+    if (!mounted) return;
+    setState(() {
+      _remaining = ms ?? 60 * 1000;
+      _ready = _remaining == 0;
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive) {
+      blockChannel.invokeMethod('cancelUnblock', widget.pkg);
+      _timer?.cancel();
+      _ready = false;
+      if (mounted) Navigator.of(context).pop(false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    blockChannel.invokeMethod('cancelUnblock', widget.pkg);
+    _sentence.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finish() async {
+    if (!_ready || _working) return;
+    setState(() { _working = true; _error = null; });
+    final result = await blockChannel.invokeMethod<Map>('finishUnblock', {
+      'package': widget.pkg, 'sentence': _sentence.text,
+    });
+    if (!mounted) return;
+    if (result?['success'] == true) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _working = false;
+        _error = 'Type a complete sentence of at least five words, ending with punctuation.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(title: Text('Unblock ${widget.appName}')),
+    body: SafeArea(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Spacer(),
+        Text(_ready ? 'Pause and choose' : 'Wait ${formatRemainingMs(_remaining)}',
+            style: const TextStyle(fontSize: 28, color: Colors.white)),
+        const SizedBox(height: 12),
+        const Text('Each unblock today adds another minute. Leaving this screen restarts the wait.',
+            style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 24),
+        ElevatedButton(onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep blocked')),
+        if (_ready) ...[
+          const SizedBox(height: 28),
+          TextField(
+            controller: _sentence,
+            maxLines: 3,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [],
+            contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+            inputFormatters: [TextInputFormatter.withFunction((oldValue, newValue) {
+              if (newValue.text.length - oldValue.text.length > 1) return oldValue;
+              return newValue;
+            })],
+            decoration: const InputDecoration(labelText: 'Why do you need to unblock? Type a full sentence'),
+          ),
+          if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _working ? null : _finish, child: const Text('Unblock')),
+        ],
+        const Spacer(),
+      ]),
+    )),
+  );
 }
