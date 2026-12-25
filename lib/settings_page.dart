@@ -782,14 +782,23 @@ class _DailyLimitsPageState extends State<DailyLimitsPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final apps = _availableApps
-        .where(
-          (app) =>
-              app['protected'] != 'true' &&
-              (query.isEmpty ||
-                  (app['name'] ?? '').toLowerCase().contains(query)),
-        )
-        .toList();
+    final apps =
+        _availableApps
+            .where(
+              (app) =>
+                  app['protected'] != 'true' &&
+                  (query.isEmpty ||
+                      (app['name'] ?? '').toLowerCase().contains(query)),
+            )
+            .toList()
+          ..sort((a, b) {
+            final aLimited = _prefs.dailyAppLimits.containsKey(a['id']);
+            final bLimited = _prefs.dailyAppLimits.containsKey(b['id']);
+            if (aLimited != bLimited) return aLimited ? -1 : 1;
+            return (a['name'] ?? '').toLowerCase().compareTo(
+              (b['name'] ?? '').toLowerCase(),
+            );
+          });
     return DesignScreen(
       title: 'Daily app limits',
       children: [
