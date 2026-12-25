@@ -314,21 +314,25 @@ class _SettingsPageState extends State<SettingsPage>
       children: [
         dCard(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: TabBar(
-            onTap: (index) => setState(() => _settingsTab = index),
-            indicator: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.all(Radius.circular(18)),
+          child: DefaultTabController(
+            length: 3,
+            initialIndex: _settingsTab,
+            child: TabBar(
+              onTap: (index) => setState(() => _settingsTab = index),
+              indicator: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.all(Radius.circular(18)),
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelColor: Colors.black,
+              unselectedLabelColor: Colors.white70,
+              dividerColor: Colors.transparent,
+              tabs: const [
+                Tab(text: 'Look'),
+                Tab(text: 'Home'),
+                Tab(text: 'System'),
+              ],
             ),
-            indicatorSize: TabBarIndicatorSize.tab,
-            labelColor: Colors.black,
-            unselectedLabelColor: Colors.white70,
-            dividerColor: Colors.transparent,
-            tabs: const [
-              Tab(text: 'Look'),
-              Tab(text: 'Home'),
-              Tab(text: 'System'),
-            ],
           ),
         ),
         if (_settingsTab == 0) ...[
