@@ -21,7 +21,7 @@ String formatMinutes(int minutes) {
 }
 
 String scrollComparison(double metres) {
-  if (metres < 5) return 'Calm start — barely scrolled today.';
+  if (metres < 5) return 'Calm start. Barely scrolled today.';
   if (metres < 100) {
     final pct = (metres / 100 * 100).round();
     return 'Today you scrolled $pct% of a football pitch (100 m).';

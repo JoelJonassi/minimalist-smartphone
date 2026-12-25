@@ -291,7 +291,7 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                     icon: Icons.verified_user_outlined,
                     title: 'Focus & mindful\nmetrics',
                     subtitle:
-                        'Block distracting apps system-wide with Precision mode, track screen time and scroll distance — all stored locally on your phone.',
+                        'Block distracting apps system-wide with Precision mode, track screen time and scroll distance. Everything is stored locally on your phone.',
                     extra: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
