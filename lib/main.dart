@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,16 +23,21 @@ TextStyle light(double s, [Color c = Colors.white]) =>
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
-  runApp(MaterialApp(
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
+  runApp(
+    MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: buildMinimalistTheme(),
-      home: const Launcher()));
+      home: const Launcher(),
+    ),
+  );
 }
 
 class Launcher extends StatefulWidget {
@@ -42,8 +48,14 @@ class Launcher extends StatefulWidget {
 
 class _LauncherState extends State<Launcher>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final sky = AnimationController(vsync: this, duration: const Duration(seconds: 12));
-  late final balance = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+  late final sky = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 12),
+  );
+  late final balance = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 9),
+  );
   List<Map<String, String>> apps = [];
   final Map<String, Uint8List?> _iconCache = {};
   final Set<String> _loadingIcons = {};
@@ -77,6 +89,7 @@ class _LauncherState extends State<Launcher>
   bool _guidePrompted = false;
   int _lastMinute = DateTime.now().minute;
   Timer? clock;
+  String? lockBackgroundPath;
 
   @override
   void initState() {
@@ -115,6 +128,9 @@ class _LauncherState extends State<Launcher>
           setState(() => isLocked = locked);
         }
         if (mounted) _syncSkyAnimation();
+      } else if (call.method == 'lockBackgroundChanged') {
+        if (mounted)
+          setState(() => lockBackgroundPath = call.arguments as String?);
       } else if (call.method == 'blockedAppIntercepted') {
         final map = call.arguments as Map?;
         if (map != null && mounted) {
@@ -130,6 +146,9 @@ class _LauncherState extends State<Launcher>
     _startClock();
     _syncSkyAnimation();
     load(forceApps: true);
+    native.invokeMethod<String>('getLockBackgroundPath').then((path) {
+      if (mounted) setState(() => lockBackgroundPath = path);
+    });
   }
 
   void _startClock() {
@@ -145,7 +164,8 @@ class _LauncherState extends State<Launcher>
   }
 
   void _syncSkyAnimation() {
-    final shouldRun = _isResumed && activeAtmosphere != 'still' && userPrefs.animations;
+    final shouldRun =
+        _isResumed && activeAtmosphere != 'still' && userPrefs.animations;
     if (shouldRun && !sky.isAnimating) {
       sky.repeat();
     } else if (!shouldRun && sky.isAnimating) {
@@ -212,7 +232,8 @@ class _LauncherState extends State<Launcher>
     try {
       final prefs = await SharedPreferences.getInstance();
       final needApps = forceApps || apps.isEmpty;
-      final needUsage = minutes == null ||
+      final needUsage =
+          minutes == null ||
           _lastUsageFetch == null ||
           DateTime.now().difference(_lastUsageFetch!).inSeconds >= 60;
 
@@ -224,7 +245,9 @@ class _LauncherState extends State<Launcher>
         native.invokeMethod<bool>('isLocked'),
         native.invokeMethod<Map>('scrollMetrics'),
         native.invokeMethod<Map>('contextSummary'),
-        needUsage ? native.invokeMethod<Map>('usageDetails') : Future.value(null),
+        needUsage
+            ? native.invokeMethod<Map>('usageDetails')
+            : Future.value(null),
         native.invokeMethod<Map>('getBlockedApps'),
       ]);
 
@@ -248,14 +271,18 @@ class _LauncherState extends State<Launcher>
         userPrefs = loadedPrefs;
         if (rawApps != null) {
           apps = rawApps.map((m) => Map<String, String>.from(m)).toList()
-            ..sort((a, b) => a['name']!.toLowerCase().compareTo(b['name']!.toLowerCase()));
+            ..sort(
+              (a, b) =>
+                  a['name']!.toLowerCase().compareTo(b['name']!.toLowerCase()),
+            );
         }
         minutes = used;
         if (rawUsageDetails != null) {
           usageDetails = UsageDetailsData.fromMap(rawUsageDetails);
         }
         if (rawBlocked != null) {
-          blockerServiceEnabled = (rawBlocked['serviceEnabled'] as bool?) ?? false;
+          blockerServiceEnabled =
+              (rawBlocked['serviceEnabled'] as bool?) ?? false;
           blockedApps = _parseBlockedMap(rawBlocked['blocks'] as Map?);
         }
         if (battery != null) {
@@ -274,7 +301,9 @@ class _LauncherState extends State<Launcher>
       });
       native.invokeMethod('setShowWhenLocked', loadedPrefs.minimalLockScreen);
       _syncSkyAnimation();
-      if (!_guidePrompted && !(prefs.getBool('seen_onboarding_guide') ?? false) && !locked) {
+      if (!_guidePrompted &&
+          !(prefs.getBool('seen_onboarding_guide') ?? false) &&
+          !locked) {
         _guidePrompted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) openGuide();
@@ -287,21 +316,29 @@ class _LauncherState extends State<Launcher>
   }
 
   Future<void> weather() async {
-    if (fetched != null && DateTime.now().difference(fetched!).inMinutes < 30) return;
+    if (fetched != null && DateTime.now().difference(fetched!).inMinutes < 30)
+      return;
     fetched = DateTime.now();
     try {
       var p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
-      final pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 20));
-      final r = await http.get(Uri.https('api.open-meteo.com', '/v1/forecast', {
-        'latitude': pos.latitude.toStringAsFixed(2),
-        'longitude': pos.longitude.toStringAsFixed(2),
-        'current': 'temperature_2m',
-        'hourly': 'temperature_2m',
-        'daily': 'temperature_2m_max,temperature_2m_min',
-        'forecast_days': '1',
-        'timezone': 'auto',
-      })).timeout(const Duration(seconds: 10));
+      if (p == LocationPermission.denied)
+        p = await Geolocator.requestPermission();
+      final pos = await Geolocator.getCurrentPosition().timeout(
+        const Duration(seconds: 20),
+      );
+      final r = await http
+          .get(
+            Uri.https('api.open-meteo.com', '/v1/forecast', {
+              'latitude': pos.latitude.toStringAsFixed(2),
+              'longitude': pos.longitude.toStringAsFixed(2),
+              'current': 'temperature_2m',
+              'hourly': 'temperature_2m',
+              'daily': 'temperature_2m_max,temperature_2m_min',
+              'forecast_days': '1',
+              'timezone': 'auto',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
       final body = jsonDecode(r.body) as Map<String, dynamic>;
       final t = (body['current']['temperature_2m'] as num).round();
       int? minT, maxT;
@@ -357,7 +394,9 @@ class _LauncherState extends State<Launcher>
   }
 
   String get activeAtmosphere {
-    if (isLocked && userPrefs.minimalLockScreen && userPrefs.lockAtmosphere != 'same') {
+    if (isLocked &&
+        userPrefs.minimalLockScreen &&
+        userPrefs.lockAtmosphere != 'same') {
       return userPrefs.lockAtmosphere;
     }
     return homeAtmosphere;
@@ -380,7 +419,8 @@ class _LauncherState extends State<Launcher>
     }
   }
 
-  List<Map<String, String>> get visibleApps => apps.where((a) => !hidden.contains(a['id'])).toList();
+  List<Map<String, String>> get visibleApps =>
+      apps.where((a) => !hidden.contains(a['id'])).toList();
 
   String _bucketOf(String name) {
     final trimmed = name.trim();
@@ -421,29 +461,43 @@ class _LauncherState extends State<Launcher>
   }
 
   Future<void> openSettings() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SettingsPage(
-        prefs: userPrefs,
-        isDefaultLauncher: isDefaultLauncher,
-        hiddenApps: apps.where((a) => hidden.contains(a['id'])).toList(),
-        onChanged: (next) {
-          setState(() => userPrefs = next);
-          native.invokeMethod('setShowWhenLocked', next.minimalLockScreen);
-          _syncSkyAnimation();
-        },
-        onUnhideApp: (id) {
-          setState(() => hidden.remove(id));
-          _saveSet('hidden', hidden);
-        },
-        onOpenHomeSettings: () => native.invokeMethod(isDefaultLauncher ? 'homeSettings' : 'setDefaultLauncher'),
-        onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
-        onOpenAccessibilitySettings: () => native.invokeMethod('accessibilitySettings'),
-        onRequestCalendarPermission: () => native.invokeMethod('requestCalendarPermission'),
-        onOpenGuide: () => openGuide(),
-        onOpenSupport: () => openSupport(),
-        onOpenBlocker: () => openBlocker(),
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsPage(
+          prefs: userPrefs,
+          isDefaultLauncher: isDefaultLauncher,
+          hiddenApps: apps.where((a) => hidden.contains(a['id'])).toList(),
+          onChanged: (next) {
+            setState(() => userPrefs = next);
+            native.invokeMethod('setShowWhenLocked', next.minimalLockScreen);
+            _syncSkyAnimation();
+          },
+          onUnhideApp: (id) {
+            setState(() => hidden.remove(id));
+            _saveSet('hidden', hidden);
+          },
+          onOpenHomeSettings: () => native.invokeMethod(
+            isDefaultLauncher ? 'homeSettings' : 'setDefaultLauncher',
+          ),
+          onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
+          onOpenAccessibilitySettings: () =>
+              native.invokeMethod('accessibilitySettings'),
+          onRequestCalendarPermission: () =>
+              native.invokeMethod('requestCalendarPermission'),
+          onOpenGuide: () => openGuide(),
+          onOpenSupport: () => openSupport(),
+          onOpenBlocker: () => openBlocker(),
+          onPickLockBackground: () async {
+            await native.invokeMethod('pickLockBackground');
+          },
+          onClearLockBackground: () async {
+            await native.invokeMethod('clearLockBackground');
+            if (mounted) setState(() => lockBackgroundPath = null);
+          },
+          hasCustomLockBackground: lockBackgroundPath != null,
+        ),
       ),
-    ));
+    );
     load();
   }
 
@@ -456,7 +510,11 @@ class _LauncherState extends State<Launcher>
         final remaining = (v['remainingMs'] as num?)?.toInt() ?? 0;
         final strict = (v['strict'] as bool?) ?? false;
         if (remaining > 0) {
-          result[k] = BlockedAppEntry(untilMs: until, strict: strict, initialRemainingMs: remaining);
+          result[k] = BlockedAppEntry(
+            untilMs: until,
+            strict: strict,
+            initialRemainingMs: remaining,
+          );
         }
       }
     });
@@ -474,85 +532,95 @@ class _LauncherState extends State<Launcher>
     if (_showingBlockShield || !mounted) return;
     _showingBlockShield = true;
     try {
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => BlockedAppShieldScreen(
-          appName: _appNameFor(pkg),
-          pkg: pkg,
-          untilMs: untilMs,
-          strict: strict,
-          accent: seasonAccent,
-          onUnblockEarly: () async {
-            final res = await native.invokeMethod<Map>('getBlockedApps');
-            if (mounted && res != null) {
-              setState(() => blockedApps = _parseBlockedMap(res['blocks'] as Map?));
-            }
-          },
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BlockedAppShieldScreen(
+            appName: _appNameFor(pkg),
+            pkg: pkg,
+            untilMs: untilMs,
+            strict: strict,
+            accent: seasonAccent,
+            onUnblockEarly: () async {
+              final res = await native.invokeMethod<Map>('getBlockedApps');
+              if (mounted && res != null) {
+                setState(
+                  () => blockedApps = _parseBlockedMap(res['blocks'] as Map?),
+                );
+              }
+            },
+          ),
         ),
-      ));
+      );
     } finally {
       _showingBlockShield = false;
     }
   }
 
   Future<void> openBlocker() async {
-    final todayByApp = {
-      for (final a in usageDetails.topApps) a.id: a.minutes,
-    };
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => BlockerPage(
-        apps: apps.where((a) => a['protected'] != 'true').toList(),
-        activeBlocks: blockedApps,
-        serviceEnabled: blockerServiceEnabled,
-        accent: seasonAccent,
-        todayUsageByApp: todayByApp,
-        onStartBlock: (pkgs, mins, strict, untilMidnight) async {
-          final res = await native.invokeMethod<Map>('startFocusBlock', {
-            'packages': pkgs,
-            'durationMinutes': mins,
-            'strict': strict,
-            'untilMidnight': untilMidnight,
-          });
-          final parsed = _parseBlockedMap(res?['blocks'] as Map?);
-          if (mounted) setState(() => blockedApps = parsed);
-          return parsed;
-        },
-        onUnblock: (pkg) async {
-          final res = await native.invokeMethod<Map>('getBlockedApps');
-          final parsed = _parseBlockedMap(res?['blocks'] as Map?);
-          if (mounted) setState(() => blockedApps = parsed);
-          return parsed;
-        },
-        onOpenAccessibility: () => native.invokeMethod('accessibilitySettings'),
+    final todayByApp = {for (final a in usageDetails.topApps) a.id: a.minutes};
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BlockerPage(
+          apps: apps.where((a) => a['protected'] != 'true').toList(),
+          activeBlocks: blockedApps,
+          serviceEnabled: blockerServiceEnabled,
+          accent: seasonAccent,
+          todayUsageByApp: todayByApp,
+          onStartBlock: (pkgs, mins, strict, untilMidnight) async {
+            final res = await native.invokeMethod<Map>('startFocusBlock', {
+              'packages': pkgs,
+              'durationMinutes': mins,
+              'strict': strict,
+              'untilMidnight': untilMidnight,
+            });
+            final parsed = _parseBlockedMap(res?['blocks'] as Map?);
+            if (mounted) setState(() => blockedApps = parsed);
+            return parsed;
+          },
+          onUnblock: (pkg) async {
+            final res = await native.invokeMethod<Map>('getBlockedApps');
+            final parsed = _parseBlockedMap(res?['blocks'] as Map?);
+            if (mounted) setState(() => blockedApps = parsed);
+            return parsed;
+          },
+          onOpenAccessibility: () =>
+              native.invokeMethod('accessibilitySettings'),
+        ),
       ),
-    ));
+    );
     load();
   }
 
   Future<void> openGuide() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (ctx) => OnboardingGuide(
-        accent: seasonAccent,
-        isDefaultLauncher: isDefaultLauncher,
-        onSetDefaultLauncher: () => native.invokeMethod('setDefaultLauncher'),
-        onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
-        onOpenAccessibilitySettings: () => native.invokeMethod('accessibilitySettings'),
-        onFinish: () async {
-          final p = await SharedPreferences.getInstance();
-          await p.setBool('seen_onboarding_guide', true);
-          if (ctx.mounted) Navigator.of(ctx).pop();
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => OnboardingGuide(
+          accent: seasonAccent,
+          isDefaultLauncher: isDefaultLauncher,
+          onSetDefaultLauncher: () => native.invokeMethod('setDefaultLauncher'),
+          onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
+          onOpenAccessibilitySettings: () =>
+              native.invokeMethod('accessibilitySettings'),
+          onFinish: () async {
+            final p = await SharedPreferences.getInstance();
+            await p.setBool('seen_onboarding_guide', true);
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          },
+        ),
       ),
-    ));
+    );
     load();
   }
 
   Future<void> openSupport() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SupportPage(
-        accent: seasonAccent,
-        onOpenUrl: (url) => native.invokeMethod('openUrl', url),
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SupportPage(
+          accent: seasonAccent,
+          onOpenUrl: (url) => native.invokeMethod('openUrl', url),
+        ),
       ),
-    ));
+    );
   }
 
   String _formatClockMs(int ms) {
@@ -561,24 +629,29 @@ class _LauncherState extends State<Launcher>
   }
 
   Future<void> openMetrics() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => MetricsPage(
-        metrics: scrollMetrics,
-        usageDetails: usageDetails,
-        accent: seasonAccent,
-        screenMinutes: minutes,
-        unlocks: unlocksToday,
-        nextAlarmLabel: nextAlarmMs != null ? _formatClockMs(nextAlarmMs!) : null,
-        nextEventLabel: (nextEventTitle != null && nextEventMs != null)
-            ? '$nextEventTitle · ${_formatClockMs(nextEventMs!)}'
-            : null,
-        dailyScrollLimitM: userPrefs.dailyScrollLimitM,
-        dailyScreenLimitMin: userPrefs.dailyScreenLimitMin,
-        onEnableScrollTracker: () => native.invokeMethod('accessibilitySettings'),
-        onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
-        onOpenSupport: () => openSupport(),
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MetricsPage(
+          metrics: scrollMetrics,
+          usageDetails: usageDetails,
+          accent: seasonAccent,
+          screenMinutes: minutes,
+          unlocks: unlocksToday,
+          nextAlarmLabel: nextAlarmMs != null
+              ? _formatClockMs(nextAlarmMs!)
+              : null,
+          nextEventLabel: (nextEventTitle != null && nextEventMs != null)
+              ? '$nextEventTitle · ${_formatClockMs(nextEventMs!)}'
+              : null,
+          dailyScrollLimitM: userPrefs.dailyScrollLimitM,
+          dailyScreenLimitMin: userPrefs.dailyScreenLimitMin,
+          onEnableScrollTracker: () =>
+              native.invokeMethod('accessibilitySettings'),
+          onOpenUsageSettings: () => native.invokeMethod('usageSettings'),
+          onOpenSupport: () => openSupport(),
+        ),
       ),
-    ));
+    );
     load();
   }
 
@@ -604,12 +677,18 @@ class _LauncherState extends State<Launcher>
                 children: [
                   Text(fmtT(temp), style: light(42, seasonAccent)),
                   if (tempMin != null && tempMax != null)
-                    Text('H ${fmtT(tempMax)}  ·  L ${fmtT(tempMin)}', style: grey),
+                    Text(
+                      'H ${fmtT(tempMax)}  ·  L ${fmtT(tempMin)}',
+                      style: grey,
+                    ),
                 ],
               ),
               const SizedBox(height: 18),
               if (hourlyForecast.isEmpty)
-                const Text('Forecast will appear once location weather loads.', style: grey)
+                const Text(
+                  'Forecast will appear once location weather loads.',
+                  style: grey,
+                )
               else
                 SizedBox(
                   height: 76,
@@ -622,7 +701,13 @@ class _LauncherState extends State<Launcher>
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(h.hour, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                          Text(
+                            h.hour,
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 12,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           Text(fmtT(h.temp), style: light(18)),
                         ],
@@ -648,16 +733,21 @@ class _LauncherState extends State<Launcher>
           height: MediaQuery.of(context).size.height * 0.72,
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(children: [
-              Text('Gaining balance', style: light(28)),
-              Expanded(
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: BalancePainter(balance, MediaQuery.disableAnimationsOf(context)),
+            child: Column(
+              children: [
+                Text('Gaining balance', style: light(28)),
+                Expanded(
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: BalancePainter(
+                      balance,
+                      MediaQuery.disableAnimationsOf(context),
+                    ),
+                  ),
                 ),
-              ),
-              const Text('Example figures, not your data', style: grey),
-            ]),
+                const Text('Example figures, not your data', style: grey),
+              ],
+            ),
           ),
         ),
       ),
@@ -707,7 +797,8 @@ class _LauncherState extends State<Launcher>
             atmosphere: homeAtmosphere,
             snowDensity: userPrefs.snowDensity,
           ),
-          transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+          transitionsBuilder: (_, anim, _, child) =>
+              FadeTransition(opacity: anim, child: child),
         ),
       );
       if (go != true) return;
@@ -719,51 +810,91 @@ class _LauncherState extends State<Launcher>
   void options(Map<String, String> app) {
     final id = app['id']!;
     Widget item(String label, Set<String> set, String key) => ListTile(
-        title: Text(label),
-        onTap: () async {
-          setState(() => set.contains(id) ? set.remove(id) : set.add(id));
-          Navigator.pop(context);
-          await _saveSet(key, set);
-        });
-    showModalBottomSheet(context: context, backgroundColor: const Color(0xff151515), builder: (_) =>
-      SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        item(pinned.contains(id) ? 'Remove from favorites' : 'Pin to favorites (up to ${userPrefs.maxPinned})', pinned, 'pinned'),
-        item(paused.contains(id) ? 'Remove mindful pause' : 'Add ${userPrefs.pauseSeconds}s mindful pause', paused, 'paused'),
-        if (app['protected'] != 'true') ListTile(
-          title: Text(blockedApps[id]?.isActive == true ? 'Manage focus block' : 'Block for 30 min'),
-          onTap: () async {
-            Navigator.pop(context);
-            if (blockedApps[id]?.isActive == true) {
-              openBlocker();
-            } else {
-              final res = await native.invokeMethod<Map>('startFocusBlock', {
-                'packages': [id],
-                'durationMinutes': 30,
-                'strict': false,
-                'untilMidnight': false,
-              });
-              if (mounted) {
-                setState(() => blockedApps = _parseBlockedMap(res?['blocks'] as Map?));
-              }
-            }
-          },
+      title: Text(label),
+      onTap: () async {
+        setState(() => set.contains(id) ? set.remove(id) : set.add(id));
+        Navigator.pop(context);
+        await _saveSet(key, set);
+      },
+    );
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xff151515),
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            item(
+              pinned.contains(id)
+                  ? 'Remove from favorites'
+                  : 'Pin to favorites (up to ${userPrefs.maxPinned})',
+              pinned,
+              'pinned',
+            ),
+            item(
+              paused.contains(id)
+                  ? 'Remove mindful pause'
+                  : 'Add ${userPrefs.pauseSeconds}s mindful pause',
+              paused,
+              'paused',
+            ),
+            if (app['protected'] != 'true')
+              ListTile(
+                title: Text(
+                  blockedApps[id]?.isActive == true
+                      ? 'Manage focus block'
+                      : 'Block for 30 min',
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  if (blockedApps[id]?.isActive == true) {
+                    openBlocker();
+                  } else {
+                    final res = await native.invokeMethod<Map>(
+                      'startFocusBlock',
+                      {
+                        'packages': [id],
+                        'durationMinutes': 30,
+                        'strict': false,
+                        'untilMidnight': false,
+                      },
+                    );
+                    if (mounted) {
+                      setState(
+                        () => blockedApps = _parseBlockedMap(
+                          res?['blocks'] as Map?,
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+            item(
+              hidden.contains(id) ? 'Unhide app' : 'Hide from app list',
+              hidden,
+              'hidden',
+            ),
+            ListTile(
+              title: const Text('App info'),
+              onTap: () {
+                Navigator.pop(context);
+                native.invokeMethod('appInfo', id);
+              },
+            ),
+            ListTile(
+              title: const Text(
+                'Uninstall',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                native.invokeMethod('uninstall', id);
+              },
+            ),
+          ],
         ),
-        item(hidden.contains(id) ? 'Unhide app' : 'Hide from app list', hidden, 'hidden'),
-        ListTile(
-          title: const Text('App info'),
-          onTap: () {
-            Navigator.pop(context);
-            native.invokeMethod('appInfo', id);
-          },
-        ),
-        ListTile(
-          title: const Text('Uninstall', style: TextStyle(color: Colors.redAccent)),
-          onTap: () {
-            Navigator.pop(context);
-            native.invokeMethod('uninstall', id);
-          },
-        ),
-      ])));
+      ),
+    );
   }
 
   Widget _buildAppIcon(String pkg, {double size = 26}) {
@@ -774,7 +905,10 @@ class _LauncherState extends State<Launcher>
         child: Container(
           width: 9,
           height: 9,
-          decoration: BoxDecoration(color: _dotColor(pkg), shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: _dotColor(pkg),
+            shape: BoxShape.circle,
+          ),
         ),
       );
     }
@@ -783,20 +917,45 @@ class _LauncherState extends State<Launcher>
     Widget img = bytes != null
         ? ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true),
+            child: Image.memory(
+              bytes,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            ),
           )
         : Container(
             width: size,
             height: size,
-            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+              color: Colors.white12,
+              borderRadius: BorderRadius.circular(6),
+            ),
           );
     if (userPrefs.iconStyle == 'monochrome' && bytes != null) {
       img = ColorFiltered(
         colorFilter: const ColorFilter.matrix(<double>[
-          0.2126, 0.7152, 0.0722, 0, 20,
-          0.2126, 0.7152, 0.0722, 0, 20,
-          0.2126, 0.7152, 0.0722, 0, 20,
-          0,      0,      0,      0.9, 0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          20,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          20,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          20,
+          0,
+          0,
+          0,
+          0.9,
+          0,
         ]),
         child: img,
       );
@@ -805,13 +964,14 @@ class _LauncherState extends State<Launcher>
   }
 
   Widget appRow(Map<String, String> a, {double fontSize = 21}) => InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => open(a),
-      onLongPress: () => options(a),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: Row(children: [
+    borderRadius: BorderRadius.circular(12),
+    onTap: () => open(a),
+    onLongPress: () => options(a),
+    child: SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: Row(
+        children: [
           _buildAppIcon(a['id']!),
           Expanded(
             child: Text(
@@ -829,10 +989,16 @@ class _LauncherState extends State<Launcher>
           else if (paused.contains(a['id']))
             const Padding(
               padding: EdgeInsets.only(left: 8),
-              child: Icon(Icons.hourglass_bottom, size: 15, color: Colors.white30),
+              child: Icon(
+                Icons.hourglass_bottom,
+                size: 15,
+                color: Colors.white30,
+              ),
             ),
-        ]),
-      ));
+        ],
+      ),
+    ),
+  );
 
   String _formatTime(DateTime now) {
     String two(int n) => '$n'.padLeft(2, '0');
@@ -855,15 +1021,38 @@ class _LauncherState extends State<Launcher>
   }
 
   String _dayMonthShort(DateTime now) {
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
     return '${now.day} ${months[(now.month - 1).clamp(0, 11)]}';
   }
 
   String _shortReadableDate(DateTime now) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     return '${days[(now.weekday - 1).clamp(0, 6)]}, ${now.day} ${months[(now.month - 1).clamp(0, 11)]}';
   }
@@ -873,15 +1062,23 @@ class _LauncherState extends State<Launcher>
       case 'screen_time':
         final used = (minutes ?? 0).toDouble();
         final limit = max(1, userPrefs.dailyScreenLimitMin).toDouble();
-        final label = minutes == null ? 'Screen time' : '${minutes! ~/ 60}h ${minutes! % 60}m';
+        final label = minutes == null
+            ? 'Screen time'
+            : '${minutes! ~/ 60}h ${minutes! % 60}m';
         return ((used / limit).clamp(0.0, 1.0), label, used >= limit);
       case 'battery':
         return (batteryLevel / 100.0, '$batteryLevel%', batteryCharging);
       case 'scroll':
       default:
         final limit = max(1, userPrefs.dailyScrollLimitM).toDouble();
-        final label = scrollMetrics.enabled ? '↕ ${formatDistance(scrollMetrics.today)}' : '↕ Scroll';
-        return ((scrollMetrics.today / limit).clamp(0.0, 1.0), label, scrollMetrics.today >= limit);
+        final label = scrollMetrics.enabled
+            ? '↕ ${formatDistance(scrollMetrics.today)}'
+            : '↕ Scroll';
+        return (
+          (scrollMetrics.today / limit).clamp(0.0, 1.0),
+          label,
+          scrollMetrics.today >= limit,
+        );
     }
   }
 
@@ -907,7 +1104,13 @@ class _LauncherState extends State<Launcher>
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(child: Image.asset('assets/orbit.png', fit: BoxFit.fill, excludeFromSemantics: true)),
+          Positioned.fill(
+            child: Image.asset(
+              'assets/orbit.png',
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+            ),
+          ),
           // Top half of the giant weekday letters
           ClipRect(
             clipper: const _HorizontalBandClipper(0.0, 0.36),
@@ -935,7 +1138,10 @@ class _LauncherState extends State<Launcher>
               const SizedBox(width: 20),
               GestureDetector(
                 onTap: openForecastSheet,
-                child: Text(_formatTemp(), style: infoStyle.copyWith(color: seasonAccent)),
+                child: Text(
+                  _formatTemp(),
+                  style: infoStyle.copyWith(color: seasonAccent),
+                ),
               ),
             ],
           ),
@@ -957,39 +1163,60 @@ class _LauncherState extends State<Launcher>
         clockFace = SizedBox(
           width: 152,
           height: 152,
-          child: Stack(fit: StackFit.expand, children: [
-            Positioned.fill(child: Transform.scale(scale: 1.28, child: const OrbitMark(child: SizedBox.shrink()))),
-            CustomPaint(
-            painter: CircleClockPainter(
-              progress: ringProgress,
-              color: ringAccent ? seasonAccent : Colors.white,
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    userPrefs.use24Hour
-                        ? '${two(now.hour)}:${two(now.minute)}'
-                        : '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${two(now.minute)}',
-                    style: light(34),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: Transform.scale(
+                  scale: 1.28,
+                  child: const OrbitMark(child: SizedBox.shrink()),
+                ),
+              ),
+              CustomPaint(
+                painter: CircleClockPainter(
+                  progress: ringProgress,
+                  color: ringAccent ? seasonAccent : Colors.white,
+                ),
+                child: Center(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (!userPrefs.use24Hour)
-                        Text(now.hour >= 12 ? 'PM · ' : 'AM · ', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                      if (userPrefs.ringMode == 'battery' && batteryCharging)
-                        Icon(Icons.bolt, size: 12, color: seasonAccent),
-                      Text(ringLabel, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      Text(
+                        userPrefs.use24Hour
+                            ? '${two(now.hour)}:${two(now.minute)}'
+                            : '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${two(now.minute)}',
+                        style: light(34),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!userPrefs.use24Hour)
+                            Text(
+                              now.hour >= 12 ? 'PM · ' : 'AM · ',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          if (userPrefs.ringMode == 'battery' &&
+                              batteryCharging)
+                            Icon(Icons.bolt, size: 12, color: seasonAccent),
+                          Text(
+                            ringLabel,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-          ]),
         );
       case 'analog':
         clockFace = SizedBox(
@@ -1015,7 +1242,10 @@ class _LauncherState extends State<Launcher>
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(hourStr, style: light(58).copyWith(height: 0.92)),
-                Text(two(now.minute), style: light(58, seasonAccent).copyWith(height: 0.96)),
+                Text(
+                  two(now.minute),
+                  style: light(58, seasonAccent).copyWith(height: 0.96),
+                ),
               ],
             ),
             if (!userPrefs.use24Hour)
@@ -1049,7 +1279,11 @@ class _LauncherState extends State<Launcher>
               onTap: () => native.invokeMethod('calendar'),
               child: Text(
                 _shortReadableDate(now),
-                style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w300),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w300,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1057,7 +1291,14 @@ class _LauncherState extends State<Launcher>
             const SizedBox(width: 10),
             GestureDetector(
               onTap: openForecastSheet,
-              child: Text(_formatTemp(), style: TextStyle(color: seasonAccent, fontSize: 14, fontWeight: FontWeight.w400)),
+              child: Text(
+                _formatTemp(),
+                style: TextStyle(
+                  color: seasonAccent,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
             ),
           ],
         ),
@@ -1079,7 +1320,10 @@ class _LauncherState extends State<Launcher>
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Set default home', style: TextStyle(fontSize: 12)),
+            child: const Text(
+              'Set default home',
+              style: TextStyle(fontSize: 12),
+            ),
           ),
         const Spacer(),
         IconButton(
@@ -1091,14 +1335,20 @@ class _LauncherState extends State<Launcher>
           onPressed: openBlocker,
           icon: Icon(
             Icons.lock_clock,
-            color: blockedApps.values.any((b) => b.isActive) ? seasonAccent : Colors.white70,
+            color: blockedApps.values.any((b) => b.isActive)
+                ? seasonAccent
+                : Colors.white70,
             size: 21,
           ),
           tooltip: 'Focus Blocker',
         ),
         IconButton(
           onPressed: openMetrics,
-          icon: const Icon(Icons.bar_chart_rounded, color: Colors.white70, size: 22),
+          icon: const Icon(
+            Icons.bar_chart_rounded,
+            color: Colors.white70,
+            size: 22,
+          ),
           tooltip: 'Metrics',
         ),
         IconButton(
@@ -1123,7 +1373,11 @@ class _LauncherState extends State<Launcher>
           padding: const EdgeInsets.only(top: 10),
           child: Text(
             'Next: $nextEventTitle · ${_formatClockMs(nextEventMs!)}',
-            style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w300),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w300,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -1143,7 +1397,11 @@ class _LauncherState extends State<Launcher>
               const SizedBox(width: 6),
               Text(
                 _formatClockMs(nextAlarmMs!),
-                style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w300),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w300,
+                ),
               ),
             ],
           ),
@@ -1156,7 +1414,8 @@ class _LauncherState extends State<Launcher>
   static const double _sectionHeaderHeight = 44.0;
   static const double _appRowHeight = 52.0;
 
-  (List<({String? header, Map<String, String>? app})>, Map<String, double>) _buildIndexedAllApps() {
+  (List<({String? header, Map<String, String>? app})>, Map<String, double>)
+  _buildIndexedAllApps() {
     final items = <({String? header, Map<String, String>? app})>[];
     final offsets = <String, double>{};
     double y = 0.0;
@@ -1214,7 +1473,13 @@ class _LauncherState extends State<Launcher>
               TextButton.icon(
                 onPressed: goHome,
                 icon: const Icon(Icons.close, size: 16, color: Colors.white54),
-                label: const Text('Favorites', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.w300)),
+                label: const Text(
+                  'Favorites',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontWeight: FontWeight.w300,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1222,7 +1487,8 @@ class _LauncherState extends State<Launcher>
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
-                if (!scrubbingAlphabet && notification is ScrollUpdateNotification) {
+                if (!scrubbingAlphabet &&
+                    notification is ScrollUpdateNotification) {
                   final pos = notification.metrics.pixels + 16;
                   String? current;
                   for (final entry in orderedBuckets) {
@@ -1273,7 +1539,10 @@ class _LauncherState extends State<Launcher>
       );
     }
 
-    final favs = visibleApps.where((a) => pinned.contains(a['id'])).take(userPrefs.maxPinned).toList();
+    final favs = visibleApps
+        .where((a) => pinned.contains(a['id']))
+        .take(userPrefs.maxPinned)
+        .toList();
     return ListView(
       padding: const EdgeInsets.only(top: 12, bottom: 12),
       children: [
@@ -1299,17 +1568,29 @@ class _LauncherState extends State<Launcher>
         children: [
           IconButton(
             onPressed: () => native.invokeMethod('phone'),
-            icon: const Icon(Icons.phone_outlined, color: Colors.white70, size: 24),
+            icon: const Icon(
+              Icons.phone_outlined,
+              color: Colors.white70,
+              size: 24,
+            ),
             tooltip: 'Phone',
           ),
           IconButton(
             onPressed: () => native.invokeMethod('messages'),
-            icon: const Icon(Icons.chat_bubble_outline, color: Colors.white70, size: 23),
+            icon: const Icon(
+              Icons.chat_bubble_outline,
+              color: Colors.white70,
+              size: 23,
+            ),
             tooltip: 'Messages',
           ),
           IconButton(
             onPressed: () => native.invokeMethod('camera'),
-            icon: const Icon(Icons.camera_alt_outlined, color: Colors.white70, size: 24),
+            icon: const Icon(
+              Icons.camera_alt_outlined,
+              color: Colors.white70,
+              size: 24,
+            ),
             tooltip: 'Camera',
           ),
         ],
@@ -1327,25 +1608,56 @@ class _LauncherState extends State<Launcher>
       },
       onTap: () => native.invokeMethod('unlock'),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
-              Center(child: _buildCenteredClock(now)),
-              if (userPrefs.showScreenTime && minutes != null) ...[
-                const SizedBox(height: 12),
-                Text('${minutes! ~/ 60}h ${minutes! % 60}m today', style: const TextStyle(color: Colors.white38, fontSize: 12)),
-              ],
-              const Spacer(flex: 3),
-              const Icon(Icons.lock_outline, color: Colors.white38, size: 20),
-              const SizedBox(height: 8),
-              const Text(
-                'Swipe up to unlock',
-                style: TextStyle(color: Colors.white38, fontSize: 13, fontWeight: FontWeight.w300, letterSpacing: 1.0),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (lockBackgroundPath != null)
+              Image.file(File(lockBackgroundPath!), fit: BoxFit.cover),
+            if (lockBackgroundPath == null && activeAtmosphere == 'still')
+              const ColoredBox(color: Colors.black),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withAlpha(
+                  lockBackgroundPath == null ? 0 : 80,
+                ),
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                children: [
+                  const Spacer(flex: 2),
+                  Center(child: _buildCenteredClock(now)),
+                  if (userPrefs.showScreenTime && minutes != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      '${minutes! ~/ 60}h ${minutes! % 60}m today',
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const Spacer(flex: 3),
+                  const Icon(
+                    Icons.lock_outline,
+                    color: Colors.white38,
+                    size: 20,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Swipe up to unlock',
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1383,7 +1695,8 @@ class _LauncherState extends State<Launcher>
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onVerticalDragEnd: (details) {
-                  if (!browsingAllApps && (details.primaryVelocity ?? 0) > 450) {
+                  if (!browsingAllApps &&
+                      (details.primaryVelocity ?? 0) > 450) {
                     openSearchSheet();
                   }
                 },
@@ -1410,14 +1723,24 @@ class _LauncherState extends State<Launcher>
                               const SizedBox(height: 8),
                               minutes == null
                                   ? GestureDetector(
-                                      onTap: () => native.invokeMethod('usageSettings'),
-                                      child: Text('Allow screen time access', style: TextStyle(color: seasonAccent, fontSize: 13)),
+                                      onTap: () =>
+                                          native.invokeMethod('usageSettings'),
+                                      child: Text(
+                                        'Allow screen time access',
+                                        style: TextStyle(
+                                          color: seasonAccent,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                     )
                                   : GestureDetector(
                                       onTap: openMetrics,
                                       child: Text(
                                         '${minutes! ~/ 60}h ${minutes! % 60}m today',
-                                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                     ),
                             ],
@@ -1428,7 +1751,10 @@ class _LauncherState extends State<Launcher>
                                 scrollMetrics.enabled
                                     ? '↕ ${formatDistance(scrollMetrics.today)} scrolled'
                                     : '↕ Track scroll distance',
-                                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                             _buildMiddleContextLine(),
@@ -1442,7 +1768,11 @@ class _LauncherState extends State<Launcher>
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 160),
                                   child: KeyedSubtree(
-                                    key: ValueKey(browsingAllApps ? 'all_apps' : 'favorites'),
+                                    key: ValueKey(
+                                      browsingAllApps
+                                          ? 'all_apps'
+                                          : 'favorites',
+                                    ),
                                     child: _buildCenterList(),
                                   ),
                                 ),
@@ -1460,11 +1790,14 @@ class _LauncherState extends State<Launcher>
                           right: railRight ? 2 : null,
                           child: WaveAlphabetRail(
                             letters: availableLetters,
-                            activeLetter: browsingAllApps ? (activeLetter ?? '☆') : '☆',
+                            activeLetter: browsingAllApps
+                                ? (activeLetter ?? '☆')
+                                : '☆',
                             accentColor: seasonAccent,
                             onLeft: railLeft,
                             onSelectLetter: _selectAlphabetLetter,
-                            onScrubStateChanged: (s) => setState(() => scrubbingAlphabet = s),
+                            onScrubStateChanged: (s) =>
+                                setState(() => scrubbingAlphabet = s),
                           ),
                         ),
                       if (scrubbingAlphabet && activeLetter != null)
@@ -1476,7 +1809,10 @@ class _LauncherState extends State<Launcher>
                               decoration: BoxDecoration(
                                 color: Colors.black.withAlpha(205),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: seasonAccent.withAlpha(180), width: 1.5),
+                                border: Border.all(
+                                  color: seasonAccent.withAlpha(180),
+                                  width: 1.5,
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: Text(
@@ -1503,10 +1839,16 @@ class _HorizontalBandClipper extends CustomClipper<Rect> {
   final double bottomFrac;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(0, size.height * topFrac, size.width, size.height * bottomFrac);
+  Rect getClip(Size size) => Rect.fromLTRB(
+    0,
+    size.height * topFrac,
+    size.width,
+    size.height * bottomFrac,
+  );
 
   @override
-  bool shouldReclip(_HorizontalBandClipper old) => old.topFrac != topFrac || old.bottomFrac != bottomFrac;
+  bool shouldReclip(_HorizontalBandClipper old) =>
+      old.topFrac != topFrac || old.bottomFrac != bottomFrac;
 }
 
 class _QuickSearchSheet extends StatefulWidget {
@@ -1538,8 +1880,12 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
 
   /// Evaluates simple arithmetic like "14*8", "(25+5)/3", "100-17.5".
   String? _evalMath(String input) {
-    final cleaned = input.replaceAll(' ', '').replaceAll('×', '*').replaceAll('÷', '/');
-    if (cleaned.isEmpty || !RegExp(r'^[0-9.+\-*/()]+$').hasMatch(cleaned)) return null;
+    final cleaned = input
+        .replaceAll(' ', '')
+        .replaceAll('×', '*')
+        .replaceAll('÷', '/');
+    if (cleaned.isEmpty || !RegExp(r'^[0-9.+\-*/()]+$').hasMatch(cleaned))
+      return null;
     if (!RegExp(r'[+\-*/]').hasMatch(cleaned)) return null;
     try {
       var pos = 0;
@@ -1549,7 +1895,8 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
 
       parseExpr = () {
         var v = parseTerm();
-        while (pos < cleaned.length && (cleaned[pos] == '+' || cleaned[pos] == '-')) {
+        while (pos < cleaned.length &&
+            (cleaned[pos] == '+' || cleaned[pos] == '-')) {
           final op = cleaned[pos++];
           final r = parseTerm();
           v = op == '+' ? v + r : v - r;
@@ -1559,7 +1906,8 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
 
       parseTerm = () {
         var v = parseFactor();
-        while (pos < cleaned.length && (cleaned[pos] == '*' || cleaned[pos] == '/')) {
+        while (pos < cleaned.length &&
+            (cleaned[pos] == '*' || cleaned[pos] == '/')) {
           final op = cleaned[pos++];
           final r = parseFactor();
           v = op == '*' ? v * r : v / r;
@@ -1579,15 +1927,19 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
           return v;
         }
         final start = pos;
-        while (pos < cleaned.length && (RegExp(r'[0-9.]').hasMatch(cleaned[pos]))) {
+        while (pos < cleaned.length &&
+            (RegExp(r'[0-9.]').hasMatch(cleaned[pos]))) {
           pos++;
         }
         return double.parse(cleaned.substring(start, pos));
       };
 
       final result = parseExpr();
-      if (pos != cleaned.length || result.isNaN || result.isInfinite) return null;
-      return result == result.roundToDouble() ? result.round().toString() : result.toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '');
+      if (pos != cleaned.length || result.isNaN || result.isInfinite)
+        return null;
+      return result == result.roundToDouble()
+          ? result.round().toString()
+          : result.toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '');
     } catch (_) {
       return null;
     }
@@ -1599,7 +1951,9 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
     final mathResult = _evalMath(_query);
     final found = q.isEmpty
         ? widget.apps
-        : widget.apps.where((a) => a['name']!.toLowerCase().contains(q)).toList();
+        : widget.apps
+              .where((a) => a['name']!.toLowerCase().contains(q))
+              .toList();
 
     return SafeArea(
       child: Padding(
@@ -1616,16 +1970,26 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
               Container(
                 width: 48,
                 height: 4,
-                decoration: BoxDecoration(color: kMuted, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: kMuted,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _controller,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                ),
                 decoration: InputDecoration(
                   hintText: 'Search apps or calculate...',
-                  hintStyle: const TextStyle(color: kMuted, fontWeight: FontWeight.w500),
+                  hintStyle: const TextStyle(
+                    color: kMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                   filled: true,
                   fillColor: kCard,
                   prefixIcon: const Icon(Icons.search, color: kMuted),
@@ -1642,7 +2006,10 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
                 ),
                 onChanged: (v) => setState(() => _query = v),
                 onSubmitted: (_) {
@@ -1658,15 +2025,27 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: mathResult));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Copied $mathResult'), duration: const Duration(seconds: 1)),
+                        SnackBar(
+                          content: Text('Copied $mathResult'),
+                          duration: const Duration(seconds: 1),
+                        ),
                       );
                     },
                     child: dCard(
                       child: Row(
                         children: [
-                          const Icon(Icons.calculate_outlined, color: Colors.white),
+                          const Icon(
+                            Icons.calculate_outlined,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 12),
-                          Expanded(child: dText('= $mathResult', size: 24, weight: FontWeight.w800)),
+                          Expanded(
+                            child: dText(
+                              '= $mathResult',
+                              size: 24,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
                           dText('Copy', size: 13, color: kMuted),
                         ],
                       ),
@@ -1684,21 +2063,23 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
                       onLongPress: () => widget.onOptions(a),
                       child: SizedBox(
                         height: 52,
-                        child: Row(children: [
-                          widget.buildIcon(a['id']!, size: 24),
-                          Expanded(
-                            child: Text(
-                              a['name']!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 21,
-                                fontWeight: FontWeight.w600,
+                        child: Row(
+                          children: [
+                            widget.buildIcon(a['id']!, size: 24),
+                            Expanded(
+                              child: Text(
+                                a['name']!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ]),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -1752,7 +2133,11 @@ class CircleClockPainter extends CustomPainter {
 }
 
 class AnalogClockPainter extends CustomPainter {
-  AnalogClockPainter({required this.now, required this.batteryProgress, required this.accent});
+  AnalogClockPainter({
+    required this.now,
+    required this.batteryProgress,
+    required this.accent,
+  });
   final DateTime now;
   final double batteryProgress;
   final Color accent;
@@ -1800,7 +2185,10 @@ class AnalogClockPainter extends CustomPainter {
     final hourAngle = ((now.hour % 12) + now.minute / 60.0) * (pi / 6) - pi / 2;
     canvas.drawLine(
       center,
-      Offset(center.dx + cos(hourAngle) * (r * 0.48), center.dy + sin(hourAngle) * (r * 0.48)),
+      Offset(
+        center.dx + cos(hourAngle) * (r * 0.48),
+        center.dy + sin(hourAngle) * (r * 0.48),
+      ),
       Paint()
         ..color = Colors.white
         ..strokeWidth = 2.6
@@ -1810,7 +2198,10 @@ class AnalogClockPainter extends CustomPainter {
     final minAngle = now.minute * (pi / 30) - pi / 2;
     canvas.drawLine(
       center,
-      Offset(center.dx + cos(minAngle) * (r * 0.70), center.dy + sin(minAngle) * (r * 0.70)),
+      Offset(
+        center.dx + cos(minAngle) * (r * 0.70),
+        center.dy + sin(minAngle) * (r * 0.70),
+      ),
       Paint()
         ..color = accent
         ..strokeWidth = 1.8
@@ -1829,12 +2220,20 @@ class AnalogClockPainter extends CustomPainter {
 }
 
 class SkyPainter extends CustomPainter {
-  SkyPainter(this.time, this.atmosphere, this.snowDensity) : super(repaint: time);
+  SkyPainter(this.time, this.atmosphere, this.snowDensity)
+    : super(repaint: time);
   final Animation<double> time;
   final String atmosphere; // 'snow', 'freeze', 'sun', 'hot', 'still'
   final String snowDensity;
 
-  void _drawSnowStar(Canvas canvas, Offset center, double r, double angle, Paint paint, bool detailed) {
+  void _drawSnowStar(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double angle,
+    Paint paint,
+    bool detailed,
+  ) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
@@ -1846,17 +2245,35 @@ class SkyPainter extends CustomPainter {
         final bx = dx * r * 0.62, by = dy * r * 0.62;
         final br = r * 0.32;
         final a1 = a + pi / 4, a2 = a - pi / 4;
-        canvas.drawLine(Offset(bx, by), Offset(bx + cos(a1) * br, by + sin(a1) * br), paint);
-        canvas.drawLine(Offset(bx, by), Offset(bx + cos(a2) * br, by + sin(a2) * br), paint);
+        canvas.drawLine(
+          Offset(bx, by),
+          Offset(bx + cos(a1) * br, by + sin(a1) * br),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(bx, by),
+          Offset(bx + cos(a2) * br, by + sin(a2) * br),
+          paint,
+        );
       }
     }
     canvas.restore();
   }
 
-  void _paintSnow(Canvas canvas, Size size, Random random, double t, {bool icy = false}) {
+  void _paintSnow(
+    Canvas canvas,
+    Size size,
+    Random random,
+    double t, {
+    bool icy = false,
+  }) {
     final snowColor = icy ? const Color(0xffb8ecff) : const Color(0xffe6f4ff);
     final hSpan = size.height + 40;
-    final count = snowDensity == 'light' ? 24 : snowDensity == 'heavy' ? 80 : 48;
+    final count = snowDensity == 'light'
+        ? 24
+        : snowDensity == 'heavy'
+        ? 80
+        : 48;
     final bigCutoff = (count * 0.17).round();
     final medCutoff = (count * 0.46).round();
     for (var i = 0; i < count; i++) {
@@ -1865,10 +2282,16 @@ class SkyPainter extends CustomPainter {
       final r = isBig
           ? 9.0 + random.nextDouble() * 6.0
           : isMed
-              ? 4.5 + random.nextDouble() * 3.0
-              : 1.8 + random.nextDouble() * 2.0;
+          ? 4.5 + random.nextDouble() * 3.0
+          : 1.8 + random.nextDouble() * 2.0;
       final speed = isBig ? 2.0 : 1.0;
-      final sway = (isBig ? 22.0 : isMed ? 15.0 : 9.0) * (0.6 + random.nextDouble() * 0.6);
+      final sway =
+          (isBig
+              ? 22.0
+              : isMed
+              ? 15.0
+              : 9.0) *
+          (0.6 + random.nextDouble() * 0.6);
       final phase = random.nextDouble() * 2 * pi;
       final baseX = random.nextDouble() * size.width;
       final baseY = random.nextDouble();
@@ -1877,11 +2300,15 @@ class SkyPainter extends CustomPainter {
       final alpha = isBig
           ? 175 + random.nextInt(55)
           : isMed
-              ? 135 + random.nextInt(55)
-              : 85 + random.nextInt(55);
+          ? 135 + random.nextInt(55)
+          : 85 + random.nextInt(55);
       final paint = Paint()
         ..color = snowColor.withAlpha(alpha)
-        ..strokeWidth = isBig ? 1.5 : isMed ? 1.1 : 0.85
+        ..strokeWidth = isBig
+            ? 1.5
+            : isMed
+            ? 1.1
+            : 0.85
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
       final rotDir = i.isEven ? 1.0 : -1.0;
@@ -1911,7 +2338,8 @@ class SkyPainter extends CustomPainter {
       final yBase = size.height * (0.14 + w * 0.14);
       final speed = w.isEven ? 1.0 : 2.0;
       final len = 90.0 + (w % 3) * 45.0;
-      final xHead = (((t * speed + w * 0.19) % 1.0) * (size.width + len * 2)) - len;
+      final xHead =
+          (((t * speed + w * 0.19) % 1.0) * (size.width + len * 2)) - len;
       final path = Path();
       const steps = 10;
       for (var s = 0; s <= steps; s++) {
@@ -1945,8 +2373,14 @@ class SkyPainter extends CustomPainter {
     for (var i = 0; i < 22; i++) {
       final speed = i < 8 ? 2.0 : 1.0;
       final x = ((random.nextDouble() + t * speed) % 1.0) * size.width;
-      final y = ((random.nextDouble() + t * 0.5) % 1.0) * size.height + sin(t * 2 * pi + i) * 6;
-      canvas.drawCircle(Offset(x, y), 0.9 + random.nextDouble() * 1.4, motePaint);
+      final y =
+          ((random.nextDouble() + t * 0.5) % 1.0) * size.height +
+          sin(t * 2 * pi + i) * 6;
+      canvas.drawCircle(
+        Offset(x, y),
+        0.9 + random.nextDouble() * 1.4,
+        motePaint,
+      );
     }
   }
 
@@ -1979,8 +2413,22 @@ class SkyPainter extends CustomPainter {
       Offset(size.width - 22, size.height - 26),
     ];
     for (var c = 0; c < corners.length; c++) {
-      _drawSnowStar(canvas, corners[c], 34 + (c % 2) * 8.0, t * 0.5 * pi + c, cornerPaint, true);
-      _drawSnowStar(canvas, corners[c], 16, -t * 0.5 * pi + c, cornerPaint, false);
+      _drawSnowStar(
+        canvas,
+        corners[c],
+        34 + (c % 2) * 8.0,
+        t * 0.5 * pi + c,
+        cornerPaint,
+        true,
+      );
+      _drawSnowStar(
+        canvas,
+        corners[c],
+        16,
+        -t * 0.5 * pi + c,
+        cornerPaint,
+        false,
+      );
     }
 
     // Drifting icy snow stars + sparkling diamond ice dust
@@ -1990,7 +2438,9 @@ class SkyPainter extends CustomPainter {
       final sy = random.nextDouble() * size.height;
       final twinkle = (0.5 + 0.5 * sin(t * 4 * pi + i * 1.3));
       final sparklePaint = Paint()
-        ..color = const Color(0xffd8f6ff).withAlpha((40 + 160 * twinkle).round())
+        ..color = const Color(
+          0xffd8f6ff,
+        ).withAlpha((40 + 160 * twinkle).round())
         ..strokeWidth = 1.0
         ..strokeCap = StrokeCap.round;
       final sr = 2.0 + 3.5 * twinkle;
@@ -2004,10 +2454,19 @@ class SkyPainter extends CustomPainter {
     for (var i = 0; i < 18; i++) {
       final x = random.nextDouble() * size.width;
       final y = (random.nextDouble() - t) % 1 * size.height;
-      canvas.drawCircle(Offset(x + sin(t * 2 * pi + i) * 12, y), 1 + random.nextDouble() * 2, dot);
+      canvas.drawCircle(
+        Offset(x + sin(t * 2 * pi + i) * 12, y),
+        1 + random.nextDouble() * 2,
+        dot,
+      );
     }
-    final sun = Offset(size.width - 56, 108), breath = 1 + .08 * sin(t * 4 * pi);
-    canvas.drawCircle(sun, 34 * breath, Paint()..color = const Color(0xffffb43a));
+    final sun = Offset(size.width - 56, 108),
+        breath = 1 + .08 * sin(t * 4 * pi);
+    canvas.drawCircle(
+      sun,
+      34 * breath,
+      Paint()..color = const Color(0xffffb43a),
+    );
     for (var i = 1; i <= 3; i++) {
       canvas.drawCircle(
         sun,
@@ -2051,7 +2510,11 @@ class SkyPainter extends CustomPainter {
           ],
         ).createShader(Rect.fromCircle(center: sun, radius: 92 * pulse)),
     );
-    canvas.drawCircle(sun, 30 * pulse, Paint()..color = const Color(0xffffb74d));
+    canvas.drawCircle(
+      sun,
+      30 * pulse,
+      Paint()..color = const Color(0xffffb74d),
+    );
 
     final rayPaint = Paint()
       ..color = const Color(0xffff8a3d).withAlpha(170)
@@ -2072,7 +2535,10 @@ class SkyPainter extends CustomPainter {
     // Undulating heat-wave shimmer ribbons rising from the bottom
     for (var w = 0; w < 4; w++) {
       final waveY = size.height - ((t + w * 0.25) % 1.0) * (size.height * 0.55);
-      final fade = (1.0 - ((size.height - waveY) / (size.height * 0.55))).clamp(0.0, 1.0);
+      final fade = (1.0 - ((size.height - waveY) / (size.height * 0.55))).clamp(
+        0.0,
+        1.0,
+      );
       final path = Path();
       for (double x = 0; x <= size.width; x += 18) {
         final dy = sin((x / size.width) * 4 * pi + t * 4 * pi + w * 1.5) * 7.0;
@@ -2097,8 +2563,14 @@ class SkyPainter extends CustomPainter {
       final x = random.nextDouble() * size.width + sin(t * 4 * pi + i) * 14;
       final y = (1.0 - ((random.nextDouble() + t * speed) % 1.0)) * size.height;
       final r = 1.2 + random.nextDouble() * 2.2;
-      final emberColor = i.isEven ? const Color(0xffff9e44) : const Color(0xffff5e2b);
-      canvas.drawCircle(Offset(x, y), r, Paint()..color = emberColor.withAlpha(110 + random.nextInt(95)));
+      final emberColor = i.isEven
+          ? const Color(0xffff9e44)
+          : const Color(0xffff5e2b);
+      canvas.drawCircle(
+        Offset(x, y),
+        r,
+        Paint()..color = emberColor.withAlpha(110 + random.nextInt(95)),
+      );
     }
   }
 
@@ -2134,13 +2606,20 @@ class BalancePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = time.value;
-    final p = still ? 1.0 : t > .9 ? (1 - t) * 10 : Curves.easeInOut.transform(((t - .1) / .5).clamp(0.0, 1.0));
+    final p = still
+        ? 1.0
+        : t > .9
+        ? (1 - t) * 10
+        : Curves.easeInOut.transform(((t - .1) / .5).clamp(0.0, 1.0));
     Paint line(Color c, double w) => Paint()
       ..color = c
       ..strokeWidth = w
       ..style = PaintingStyle.stroke;
     void label(String s, double y, double font) {
-      final painter = TextPainter(text: TextSpan(text: s, style: light(font)), textDirection: TextDirection.ltr)..layout();
+      final painter = TextPainter(
+        text: TextSpan(text: s, style: light(font)),
+        textDirection: TextDirection.ltr,
+      )..layout();
       painter.paint(canvas, Offset((size.width - painter.width) / 2, y));
     }
 
@@ -2148,7 +2627,13 @@ class BalancePainter extends CustomPainter {
     final r = min(mid - 20, h * .25);
     final arc = Rect.fromCircle(center: Offset(mid, h * .32), radius: r);
     canvas.drawArc(arc, pi, pi, false, line(Colors.white24, 24));
-    canvas.drawArc(arc, pi, pi * (.38 + .52 * p), false, line(Colors.white, 24));
+    canvas.drawArc(
+      arc,
+      pi,
+      pi * (.38 + .52 * p),
+      false,
+      line(Colors.white, 24),
+    );
     label('${(38 + 52 * p).round()}%', h * .32 - 52, 46);
     label('productive time', h * .32 + 8, 14);
 
@@ -2159,11 +2644,25 @@ class BalancePainter extends CustomPainter {
     canvas.drawCircle(Offset(-r + 20, -20), 18, Paint()..color = Colors.white);
     canvas.drawCircle(Offset(r - 20, -20), 18, line(Colors.white, 2));
     canvas.restore();
-    canvas.drawPath(Path()..addPolygon([Offset(mid, h * .56), Offset(mid - 18, h * .63), Offset(mid + 18, h * .63)], true), Paint()..color = Colors.grey);
+    canvas.drawPath(
+      Path()..addPolygon([
+        Offset(mid, h * .56),
+        Offset(mid - 18, h * .63),
+        Offset(mid + 18, h * .63),
+      ], true),
+      Paint()..color = Colors.grey,
+    );
 
     final curve = Path()
       ..moveTo(0, h * .72)
-      ..cubicTo(size.width * .4, h * .66, size.width * .5, h * .87, size.width, h * .86);
+      ..cubicTo(
+        size.width * .4,
+        h * .66,
+        size.width * .5,
+        h * .87,
+        size.width,
+        h * .86,
+      );
     for (final m in curve.computeMetrics()) {
       canvas.drawPath(m.extractPath(0, m.length * p), line(Colors.white, 3));
     }
@@ -2221,7 +2720,11 @@ class _MindfulPauseScreenState extends State<_MindfulPauseScreen>
             Positioned.fill(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: SkyPainter(widget.sky, widget.atmosphere, widget.snowDensity),
+                  painter: SkyPainter(
+                    widget.sky,
+                    widget.atmosphere,
+                    widget.snowDensity,
+                  ),
                 ),
               ),
             ),
@@ -2232,7 +2735,8 @@ class _MindfulPauseScreenState extends State<_MindfulPauseScreen>
                 animation: _countdown,
                 builder: (_, _) {
                   final done = _countdown.isCompleted;
-                  final remaining = ((1.0 - _countdown.value) * widget.seconds).ceil();
+                  final remaining = ((1.0 - _countdown.value) * widget.seconds)
+                      .ceil();
                   return Column(
                     children: [
                       const Spacer(flex: 2),
@@ -2247,7 +2751,10 @@ class _MindfulPauseScreenState extends State<_MindfulPauseScreen>
                           child: Center(
                             child: Text(
                               done ? 'Ready' : '$remaining',
-                              style: light(done ? 24 : 44, done ? widget.accent : Colors.white),
+                              style: light(
+                                done ? 24 : 44,
+                                done ? widget.accent : Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -2274,7 +2781,10 @@ class _MindfulPauseScreenState extends State<_MindfulPauseScreen>
                               foregroundColor: Colors.white70,
                               side: const BorderSide(color: Colors.white24),
                               shape: const StadiumBorder(),
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 12,
+                              ),
                             ),
                             child: const Text('Go back'),
                           ),
@@ -2286,7 +2796,10 @@ class _MindfulPauseScreenState extends State<_MindfulPauseScreen>
                                 backgroundColor: Colors.white,
                                 foregroundColor: Colors.black,
                                 shape: const StadiumBorder(),
-                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 28,
+                                  vertical: 12,
+                                ),
                               ),
                               child: const Text('Open'),
                             ),

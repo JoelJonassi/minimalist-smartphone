@@ -47,9 +47,13 @@ class LauncherPrefs {
     return raw ?? fallback;
   }
 
-  static LauncherPrefs fromSharedPreferences(SharedPreferences p) => LauncherPrefs(
+  static LauncherPrefs fromSharedPreferences(SharedPreferences p) =>
+      LauncherPrefs(
         seasonMode: _migrateAtmosphere(p.getString('pref_season_mode'), 'auto'),
-        lockAtmosphere: _migrateAtmosphere(p.getString('pref_lock_atmosphere'), 'same'),
+        lockAtmosphere: _migrateAtmosphere(
+          p.getString('pref_lock_atmosphere'),
+          'same',
+        ),
         animations: p.getBool('pref_animations') ?? true,
         snowDensity: p.getString('pref_snow_density') ?? 'normal',
         use24Hour: p.getBool('pref_use_24h') ?? true,
@@ -106,26 +110,25 @@ class LauncherPrefs {
     bool? leftHanded,
     bool? showAlphabet,
     bool? minimalLockScreen,
-  }) =>
-      LauncherPrefs(
-        seasonMode: seasonMode ?? this.seasonMode,
-        lockAtmosphere: lockAtmosphere ?? this.lockAtmosphere,
-        animations: animations ?? this.animations,
-        snowDensity: snowDensity ?? this.snowDensity,
-        use24Hour: use24Hour ?? this.use24Hour,
-        clockStyle: clockStyle ?? this.clockStyle,
-        ringMode: ringMode ?? this.ringMode,
-        dailyScrollLimitM: dailyScrollLimitM ?? this.dailyScrollLimitM,
-        dailyScreenLimitMin: dailyScreenLimitMin ?? this.dailyScreenLimitMin,
-        useFahrenheit: useFahrenheit ?? this.useFahrenheit,
-        showScreenTime: showScreenTime ?? this.showScreenTime,
-        maxPinned: maxPinned ?? this.maxPinned,
-        pauseSeconds: pauseSeconds ?? this.pauseSeconds,
-        iconStyle: iconStyle ?? this.iconStyle,
-        leftHanded: leftHanded ?? this.leftHanded,
-        showAlphabet: showAlphabet ?? this.showAlphabet,
-        minimalLockScreen: minimalLockScreen ?? this.minimalLockScreen,
-      );
+  }) => LauncherPrefs(
+    seasonMode: seasonMode ?? this.seasonMode,
+    lockAtmosphere: lockAtmosphere ?? this.lockAtmosphere,
+    animations: animations ?? this.animations,
+    snowDensity: snowDensity ?? this.snowDensity,
+    use24Hour: use24Hour ?? this.use24Hour,
+    clockStyle: clockStyle ?? this.clockStyle,
+    ringMode: ringMode ?? this.ringMode,
+    dailyScrollLimitM: dailyScrollLimitM ?? this.dailyScrollLimitM,
+    dailyScreenLimitMin: dailyScreenLimitMin ?? this.dailyScreenLimitMin,
+    useFahrenheit: useFahrenheit ?? this.useFahrenheit,
+    showScreenTime: showScreenTime ?? this.showScreenTime,
+    maxPinned: maxPinned ?? this.maxPinned,
+    pauseSeconds: pauseSeconds ?? this.pauseSeconds,
+    iconStyle: iconStyle ?? this.iconStyle,
+    leftHanded: leftHanded ?? this.leftHanded,
+    showAlphabet: showAlphabet ?? this.showAlphabet,
+    minimalLockScreen: minimalLockScreen ?? this.minimalLockScreen,
+  );
 }
 
 class SettingsPage extends StatefulWidget {
@@ -143,6 +146,9 @@ class SettingsPage extends StatefulWidget {
     required this.onOpenGuide,
     required this.onOpenSupport,
     required this.onOpenBlocker,
+    required this.onPickLockBackground,
+    required this.onClearLockBackground,
+    required this.hasCustomLockBackground,
   });
 
   final LauncherPrefs prefs;
@@ -157,14 +163,19 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenSupport;
   final VoidCallback onOpenBlocker;
+  final VoidCallback onPickLockBackground;
+  final VoidCallback onClearLockBackground;
+  final bool hasCustomLockBackground;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver {
+class _SettingsPageState extends State<SettingsPage>
+    with WidgetsBindingObserver {
   late LauncherPrefs _prefs = widget.prefs;
   late final List<Map<String, String>> _hidden = List.of(widget.hiddenApps);
+  late bool _hasCustomLockBackground = widget.hasCustomLockBackground;
 
   @override
   void initState() {
@@ -173,8 +184,18 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   }
 
   @override
+  void didUpdateWidget(covariant SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.hasCustomLockBackground != widget.hasCustomLockBackground) {
+      _hasCustomLockBackground = widget.hasCustomLockBackground;
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) && mounted) {
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden) &&
+        mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
@@ -192,58 +213,64 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   }
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
-      );
+    padding: const EdgeInsets.only(top: 6),
+    child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
+  );
 
   Widget _choiceCard<T>({
     required String title,
     required T value,
     required List<(T, String)> options,
     required ValueChanged<T> onSelect,
-  }) =>
-      dCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            dText(title, size: 16, weight: FontWeight.w700),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: options.map((opt) {
-                final selected = opt.$1 == value;
-                return ChoiceChip(
-                  label: Text(opt.$2),
-                  selected: selected,
-                  onSelected: (_) => onSelect(opt.$1),
-                  selectedColor: Colors.white,
-                  backgroundColor: kSheet,
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.black : Colors.white,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 13,
-                  ),
-                  side: BorderSide(color: selected ? Colors.white : const Color(0xFF4A4A4A)),
-                  shape: const StadiumBorder(),
-                  showCheckmark: false,
-                );
-              }).toList(),
-            ),
-          ],
+  }) => dCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        dText(title, size: 16, weight: FontWeight.w700),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.map((opt) {
+            final selected = opt.$1 == value;
+            return ChoiceChip(
+              label: Text(opt.$2),
+              selected: selected,
+              onSelected: (_) => onSelect(opt.$1),
+              selectedColor: Colors.white,
+              backgroundColor: kSheet,
+              labelStyle: TextStyle(
+                color: selected ? Colors.black : Colors.white,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 13,
+              ),
+              side: BorderSide(
+                color: selected ? Colors.white : const Color(0xFF4A4A4A),
+              ),
+              shape: const StadiumBorder(),
+              showCheckmark: false,
+            );
+          }).toList(),
         ),
-      );
+      ],
+    ),
+  );
 
-  Widget _toggleCard(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => dCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: dText(title, size: 16, weight: FontWeight.w600),
-          subtitle: dText(subtitle, size: 13, color: kMuted),
-          value: value,
-          onChanged: onChanged,
-        ),
-      );
+  Widget _toggleCard(
+    String title,
+    String subtitle,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => dCard(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    child: SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: dText(title, size: 16, weight: FontWeight.w600),
+      subtitle: dText(subtitle, size: 13, color: kMuted),
+      value: value,
+      onChanged: onChanged,
+    ),
+  );
 
   Widget _navCard({
     IconData? icon,
@@ -251,33 +278,32 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     required String subtitle,
     required VoidCallback onTap,
     bool outlined = false,
-  }) =>
-      InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: dCard(
-          outlined: outlined,
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, color: Colors.white, size: 22),
-                const SizedBox(width: 14),
+  }) => InkWell(
+    borderRadius: BorderRadius.circular(20),
+    onTap: onTap,
+    child: dCard(
+      outlined: outlined,
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, color: Colors.white, size: 22),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                dText(title, size: 16, weight: FontWeight.w700),
+                const SizedBox(height: 2),
+                dText(subtitle, size: 13, color: kMuted),
               ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    dText(title, size: 16, weight: FontWeight.w700),
-                    const SizedBox(height: 2),
-                    dText(subtitle, size: 13, color: kMuted),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.white),
-            ],
+            ),
           ),
-        ),
-      );
+          const Icon(Icons.chevron_right, color: Colors.white),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -313,10 +339,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           _choiceCard<bool>(
             title: 'Alphabet rail side',
             value: _prefs.leftHanded,
-            options: const [
-              (false, 'Right edge'),
-              (true, 'Left edge'),
-            ],
+            options: const [(false, 'Right edge'), (true, 'Left edge')],
             onSelect: (v) => _update(_prefs.copyWith(leftHanded: v)),
           ),
         _section('SEASON & WEATHER VISUALS'),
@@ -427,10 +450,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         _choiceCard<bool>(
           title: 'Temperature unit',
           value: _prefs.useFahrenheit,
-          options: const [
-            (false, 'Celsius (°C)'),
-            (true, 'Fahrenheit (°F)'),
-          ],
+          options: const [(false, 'Celsius (°C)'), (true, 'Fahrenheit (°F)')],
           onSelect: (v) => _update(_prefs.copyWith(useFahrenheit: v)),
         ),
         _section('HOME & WELLBEING'),
@@ -446,6 +466,56 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           _prefs.minimalLockScreen,
           (v) => _update(_prefs.copyWith(minimalLockScreen: v)),
         ),
+        if (_prefs.minimalLockScreen)
+          dCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                dText(
+                  'Lock screen background',
+                  size: 16,
+                  weight: FontWeight.w700,
+                ),
+                const SizedBox(height: 4),
+                dText(
+                  _hasCustomLockBackground
+                      ? 'Using your selected image while the phone is locked.'
+                      : 'Using the launcher background while the phone is locked.',
+                  size: 13,
+                  color: kMuted,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          widget.onPickLockBackground();
+                        },
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: Text(
+                          _hasCustomLockBackground
+                              ? 'Change image'
+                              : 'Choose image',
+                        ),
+                      ),
+                    ),
+                    if (_hasCustomLockBackground) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Use launcher background',
+                        onPressed: () {
+                          widget.onClearLockBackground();
+                          setState(() => _hasCustomLockBackground = false);
+                        },
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
         _toggleCard(
           'Show screen time',
           'Display today\'s phone usage on home',
@@ -455,21 +525,13 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         _choiceCard<int>(
           title: 'Favorites on home',
           value: _prefs.maxPinned,
-          options: const [
-            (4, '4 apps'),
-            (6, '6 apps'),
-            (8, '8 apps'),
-          ],
+          options: const [(4, '4 apps'), (6, '6 apps'), (8, '8 apps')],
           onSelect: (v) => _update(_prefs.copyWith(maxPinned: v)),
         ),
         _choiceCard<int>(
           title: 'Mindful pause duration',
           value: _prefs.pauseSeconds,
-          options: const [
-            (5, '5 sec'),
-            (10, '10 sec'),
-            (15, '15 sec'),
-          ],
+          options: const [(5, '5 sec'), (10, '10 sec'), (15, '15 sec')],
           onSelect: (v) => _update(_prefs.copyWith(pauseSeconds: v)),
         ),
         if (_hidden.isNotEmpty) ...[
@@ -481,14 +543,28 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(child: dText(app['name']!, size: 15, weight: FontWeight.w500)),
+                    Expanded(
+                      child: dText(
+                        app['name']!,
+                        size: 15,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
                     TextButton(
                       onPressed: () {
                         final id = app['id']!;
                         widget.onUnhideApp(id);
-                        setState(() => _hidden.removeWhere((a) => a['id'] == id));
+                        setState(
+                          () => _hidden.removeWhere((a) => a['id'] == id),
+                        );
                       },
-                      child: const Text('Unhide', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Unhide',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 );
@@ -499,7 +575,9 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         _section('SYSTEM'),
         _navCard(
           title: 'Default home app',
-          subtitle: widget.isDefaultLauncher ? 'Season Launcher is active' : 'Tap to set as default launcher',
+          subtitle: widget.isDefaultLauncher
+              ? 'Season Launcher is active'
+              : 'Tap to set as default launcher',
           onTap: widget.onOpenHomeSettings,
         ),
         _navCard(

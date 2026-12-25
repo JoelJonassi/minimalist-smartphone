@@ -30,6 +30,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -37,11 +40,16 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        const val REQUEST_LOCK_BACKGROUND = 2101
+        const val EXTRA_SHOW_LOCK_SURFACE = "show_lock_surface"
+    }
     private var channel: MethodChannel? = null
     private val bgExecutor = Executors.newFixedThreadPool(3)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastBatteryLevel = -1
     private var lastBatteryCharging = false
+    private val lockBackgroundFile = "lock_background.bin"
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -67,6 +75,18 @@ class MainActivity : FlutterActivity() {
             val action = intent?.action
             if (action == Intent.ACTION_SCREEN_OFF) {
                 channel?.invokeMethod("screenStateChanged", false)
+                val lockSurfaceEnabled = getSharedPreferences("launcher_lock", Context.MODE_PRIVATE)
+                    .getBoolean("enabled", true)
+                if (!lockSurfaceEnabled) return
+                // Put the launcher lock surface above the system keyguard even when
+                // another app was in the foreground when the screen was locked.
+                try {
+                    startActivity(Intent(this@MainActivity, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra(EXTRA_SHOW_LOCK_SURFACE, true)
+                    })
+                } catch (_: Exception) {
+                }
             } else if (action == Intent.ACTION_SCREEN_ON) {
                 channel?.invokeMethod("screenStateChanged", true)
             } else if (action == Intent.ACTION_USER_PRESENT) {
@@ -128,6 +148,10 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val blockedPkg = intent.getStringExtra(ScrollTrackerService.EXTRA_BLOCKED_PKG)
+        if (intent.getBooleanExtra(EXTRA_SHOW_LOCK_SURFACE, false)) {
+            channel?.invokeMethod("lockStateChanged", true)
+            return
+        }
         if (blockedPkg != null) {
             val untilMs = intent.getLongExtra(ScrollTrackerService.EXTRA_BLOCKED_UNTIL, 0L)
             val strict = intent.getBooleanExtra(ScrollTrackerService.EXTRA_BLOCKED_STRICT, false)
@@ -212,9 +236,24 @@ class MainActivity : FlutterActivity() {
                     "isLocked" -> result.success(isDeviceLocked())
                     "setShowWhenLocked" -> {
                         val enabled = (call.arguments as? Boolean) ?: true
+                        getSharedPreferences("launcher_lock", Context.MODE_PRIVATE)
+                            .edit().putBoolean("enabled", enabled).apply()
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                             setShowWhenLocked(enabled)
                         }
+                        result.success(null)
+                    }
+                    "getLockBackgroundPath" -> result.success(lockBackgroundFile().takeIf { it.exists() }?.absolutePath)
+                    "clearLockBackground" -> {
+                        lockBackgroundFile().delete()
+                        result.success(null)
+                        channel?.invokeMethod("lockBackgroundChanged", null)
+                    }
+                    "pickLockBackground" -> {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }, REQUEST_LOCK_BACKGROUND)
                         result.success(null)
                     }
                     "unlock" -> {
@@ -275,6 +314,25 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_LOCK_BACKGROUND || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(lockBackgroundFile()).use { output -> input.copyTo(output) }
+            }
+            channel?.invokeMethod("lockBackgroundChanged", lockBackgroundFile().absolutePath)
+        } catch (_: IOException) {
+        }
+    }
+
+    private fun lockBackgroundFile(): File = File(filesDir, lockBackgroundFile)
 
     private fun getBlockedApps(): Map<String, Any> {
         val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
