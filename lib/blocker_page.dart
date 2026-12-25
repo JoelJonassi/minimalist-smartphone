@@ -955,7 +955,7 @@ class _PrecisionModePageState extends State<PrecisionModePage>
                 ),
                 TextSpan(text: ', then '),
                 TextSpan(
-                  text: 'Season Launcher Focus & Scroll',
+                  text: 'Minimalist Smartphone Focus & Scroll',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 TextSpan(text: '.'),

@@ -46,10 +46,17 @@ class _TimeCostPageState extends State<TimeCostPage> {
 
     return DesignScreen(
       title: 'Time cost',
-      bottom: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Next')),
+      bottom: FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Next'),
+      ),
       children: [
         const SizedBox(height: 18),
-        dText(hasReal ? 'At today’s pace' : 'Without Season Launcher', size: 14, weight: FontWeight.w700),
+        dText(
+          hasReal ? 'At today’s pace' : 'Without Minimalist Smartphone',
+          size: 14,
+          weight: FontWeight.w700,
+        ),
         Text(
           hasReal
               ? 'You’re on track for ${_formatHours(hoursPerDay)} a day on your phone.'
@@ -71,7 +78,12 @@ class _TimeCostPageState extends State<TimeCostPage> {
               const SizedBox(height: 12),
               _row('Days', '30'),
               const SizedBox(height: 18),
-              dText(_formatCurrency(monthlyCost), size: 52, weight: FontWeight.w800, height: 1.05),
+              dText(
+                _formatCurrency(monthlyCost),
+                size: 52,
+                weight: FontWeight.w800,
+                height: 1.05,
+              ),
               const SizedBox(height: 4),
               dText('worth of time per month', size: 14, color: kMuted),
             ],
@@ -93,7 +105,9 @@ class _TimeCostPageState extends State<TimeCostPage> {
                 color: selected ? Colors.black : Colors.white,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
-              side: BorderSide(color: selected ? Colors.white : Colors.transparent),
+              side: BorderSide(
+                color: selected ? Colors.white : Colors.transparent,
+              ),
               shape: const StadiumBorder(),
               showCheckmark: false,
             );

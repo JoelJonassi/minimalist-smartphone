@@ -36,35 +36,38 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
 
   void _next() {
     if (_index < _total - 1) {
-      _pages.nextPage(duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+      _pages.nextPage(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+      );
     } else {
       widget.onFinish();
     }
   }
 
   Widget _tipCard(IconData icon, String title, String desc) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: dCard(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: Colors.white, size: 20),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    dText(title, size: 15, weight: FontWeight.w700),
-                    const SizedBox(height: 2),
-                    dText(desc, size: 13, color: kMuted),
-                  ],
-                ),
-              ),
-            ],
+    padding: const EdgeInsets.only(bottom: 10),
+    child: dCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white, size: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                dText(title, size: 15, weight: FontWeight.w700),
+                const SizedBox(height: 2),
+                dText(desc, size: 13, color: kMuted),
+              ],
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 
   Widget _slide({
     required IconData icon,
@@ -93,10 +96,7 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
         dText(title, size: 32, weight: FontWeight.w800, height: 1.18),
         const SizedBox(height: 12),
         dText(subtitle, size: 15, color: kMuted),
-        if (extra != null) ...[
-          const SizedBox(height: 24),
-          extra,
-        ],
+        if (extra != null) ...[const SizedBox(height: 24), extra],
       ],
     );
   }
@@ -114,10 +114,21 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  dText('${_index + 1} / $_total', size: 13, color: kMuted, weight: FontWeight.w700),
+                  dText(
+                    '${_index + 1} / $_total',
+                    size: 13,
+                    color: kMuted,
+                    weight: FontWeight.w700,
+                  ),
                   TextButton(
                     onPressed: widget.onFinish,
-                    child: const Text('Skip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    child: const Text(
+                      'Skip',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -129,7 +140,7 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                 children: [
                   _slide(
                     icon: Icons.ac_unit,
-                    title: 'Welcome to\nSeason Launcher',
+                    title: 'Welcome to\nMinimalist Smartphone',
                     subtitle:
                         'A quiet, one-handed home screen designed to reduce distractions and move gently with the weather and seasons.',
                   ),
@@ -140,21 +151,46 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                         'Slide your thumb along the A–Z edge rail to jump straight to any letter, then scroll freely through neighboring letters.',
                     extra: Column(
                       children: [
-                        _tipCard(Icons.star_border, 'Pin favorites', 'Long-press any app to pin it, add a mindful pause, block, or hide it.'),
-                        _tipCard(Icons.keyboard_return, 'Back to favorites', 'Slide up to ☆, tap Favorites, or press Home.'),
+                        _tipCard(
+                          Icons.star_border,
+                          'Pin favorites',
+                          'Long-press any app to pin it, add a mindful pause, block, or hide it.',
+                        ),
+                        _tipCard(
+                          Icons.keyboard_return,
+                          'Back to favorites',
+                          'Slide up to ☆, tap Favorites, or press Home.',
+                        ),
                       ],
                     ),
                   ),
                   _slide(
                     icon: Icons.touch_app_outlined,
                     title: 'Gestures &\nquick taps',
-                    subtitle: 'Everything on the home screen is built for effortless one-handed reach:',
+                    subtitle:
+                        'Everything on the home screen is built for effortless one-handed reach:',
                     extra: Column(
                       children: [
-                        _tipCard(Icons.south, 'Swipe down', 'Instant app search & built-in calculator.'),
-                        _tipCard(Icons.west, 'Swipe left', 'Digital Wellbeing, time cost & scroll metrics.'),
-                        _tipCard(Icons.east, 'Swipe right', 'Preferences, clock & weather atmospheres.'),
-                        _tipCard(Icons.ads_click, 'Tap header items', 'Clock → Alarms · Date → Calendar · Temp → Forecast.'),
+                        _tipCard(
+                          Icons.south,
+                          'Swipe down',
+                          'Instant app search & built-in calculator.',
+                        ),
+                        _tipCard(
+                          Icons.west,
+                          'Swipe left',
+                          'Digital Wellbeing, time cost & scroll metrics.',
+                        ),
+                        _tipCard(
+                          Icons.east,
+                          'Swipe right',
+                          'Preferences, clock & weather atmospheres.',
+                        ),
+                        _tipCard(
+                          Icons.ads_click,
+                          'Tap header items',
+                          'Clock → Alarms · Date → Calendar · Temp → Forecast.',
+                        ),
                       ],
                     ),
                   ),
@@ -186,7 +222,10 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                     extra: !widget.isDefaultLauncher
                         ? OutlinedButton.icon(
                             onPressed: widget.onSetDefaultLauncher,
-                            icon: const Icon(Icons.check_circle_outline, size: 18),
+                            icon: const Icon(
+                              Icons.check_circle_outline,
+                              size: 18,
+                            ),
                             label: const Text('Set as default home screen'),
                           )
                         : null,

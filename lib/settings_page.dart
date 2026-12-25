@@ -312,7 +312,7 @@ class _SettingsPageState extends State<SettingsPage>
       children: [
         _navCard(
           icon: Icons.favorite_border,
-          title: 'Support Season Launcher',
+          title: 'Support Minimalist Smartphone',
           subtitle: 'Donate with Card (Stripe) or PayPal',
           outlined: true,
           onTap: widget.onOpenSupport,
@@ -576,7 +576,7 @@ class _SettingsPageState extends State<SettingsPage>
         _navCard(
           title: 'Default home app',
           subtitle: widget.isDefaultLauncher
-              ? 'Season Launcher is active'
+              ? 'Minimalist Smartphone is active'
               : 'Tap to set as default launcher',
           onTap: widget.onOpenHomeSettings,
         ),
@@ -605,7 +605,7 @@ class _SettingsPageState extends State<SettingsPage>
         _navCard(
           icon: Icons.favorite_border,
           title: 'Support / Donate',
-          subtitle: 'Help keep Season Launcher free & independent',
+          subtitle: 'Help keep Minimalist Smartphone free & independent',
           onTap: widget.onOpenSupport,
         ),
       ],

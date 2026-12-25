@@ -62,6 +62,7 @@ class _LauncherState extends State<Launcher>
   Set<String> pinned = {}, paused = {}, hidden = {};
   LauncherPrefs userPrefs = const LauncherPrefs();
   String? activeLetter;
+  String? _pendingAlphabetLetter;
   bool browsingAllApps = false;
   bool scrubbingAlphabet = false;
   final ScrollController allAppsScroll = ScrollController();
@@ -191,6 +192,7 @@ class _LauncherState extends State<Launcher>
       setState(() {
         browsingAllApps = false;
         activeLetter = null;
+        _pendingAlphabetLetter = null;
         scrubbingAlphabet = false;
       });
     }
@@ -1448,10 +1450,16 @@ class _LauncherState extends State<Launcher>
     final (_, offsets) = _buildIndexedAllApps();
     final target = offsets[letter] ?? 0.0;
     final wasBrowsing = browsingAllApps;
-    setState(() {
-      browsingAllApps = true;
-      activeLetter = letter;
-    });
+    if (!wasBrowsing || !scrubbingAlphabet) {
+      setState(() {
+        browsingAllApps = true;
+        activeLetter = letter;
+      });
+    } else {
+      // Jump the existing list during a scrub, but do not rebuild the whole
+      // launcher for every letter crossed by the finger.
+      _pendingAlphabetLetter = letter;
+    }
     void jump() {
       if (!allAppsScroll.hasClients) return;
       final clamped = target.clamp(0.0, allAppsScroll.position.maxScrollExtent);
@@ -1802,8 +1810,15 @@ class _LauncherState extends State<Launcher>
                             accentColor: seasonAccent,
                             onLeft: railLeft,
                             onSelectLetter: _selectAlphabetLetter,
-                            onScrubStateChanged: (s) =>
-                                setState(() => scrubbingAlphabet = s),
+                            onScrubStateChanged: (s) {
+                              setState(() {
+                                scrubbingAlphabet = s;
+                                if (!s && _pendingAlphabetLetter != null) {
+                                  activeLetter = _pendingAlphabetLetter;
+                                  _pendingAlphabetLetter = null;
+                                }
+                              });
+                            },
                           ),
                         ),
                       if (scrubbingAlphabet && activeLetter != null)

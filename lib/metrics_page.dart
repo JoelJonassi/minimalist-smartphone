@@ -59,17 +59,21 @@ class UsageDetailsData {
     return UsageDetailsData(
       todayMinutes: (m['todayMinutes'] as num?)?.toInt(),
       topApps: rawApps
-          .map((e) => (
-                id: ((e as Map)['id'] as String?) ?? '',
-                name: (e['name'] as String?) ?? '',
-                minutes: (e['minutes'] as num?)?.toInt() ?? 0,
-              ))
+          .map(
+            (e) => (
+              id: ((e as Map)['id'] as String?) ?? '',
+              name: (e['name'] as String?) ?? '',
+              minutes: (e['minutes'] as num?)?.toInt() ?? 0,
+            ),
+          )
           .toList(),
       last7: raw7
-          .map((e) => (
-                day: ((e as Map)['day'] as String?) ?? '',
-                minutes: (e['minutes'] as num?)?.toInt() ?? 0,
-              ))
+          .map(
+            (e) => (
+              day: ((e as Map)['day'] as String?) ?? '',
+              minutes: (e['minutes'] as num?)?.toInt() ?? 0,
+            ),
+          )
           .toList(),
     );
   }
@@ -112,17 +116,21 @@ class ScrollMetricsData {
       year: d(m['year']),
       allTime: d(m['allTime']),
       last7: raw7
-          .map((e) => (
-                day: ((e as Map)['day'] as String?) ?? '',
-                metres: d(e['metres']),
-              ))
+          .map(
+            (e) => (
+              day: ((e as Map)['day'] as String?) ?? '',
+              metres: d(e['metres']),
+            ),
+          )
           .toList(),
       perApp: rawApps
-          .map((e) => (
-                id: ((e as Map)['id'] as String?) ?? '',
-                name: (e['name'] as String?) ?? '',
-                metres: d(e['metres']),
-              ))
+          .map(
+            (e) => (
+              id: ((e as Map)['id'] as String?) ?? '',
+              name: (e['name'] as String?) ?? '',
+              metres: d(e['metres']),
+            ),
+          )
           .toList(),
     );
   }
@@ -166,34 +174,45 @@ class _MetricsPageState extends State<MetricsPage> {
   String _chartTab = 'screen_time';
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
-      );
+    padding: const EdgeInsets.only(top: 6),
+    child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
+  );
 
-  Widget _statCard(String label, String value, {Color? valueColor, String? sub}) => dCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            dText(label, size: 12, color: kMuted),
-            const SizedBox(height: 4),
-            dText(
-              value,
-              size: 22,
-              color: valueColor ?? Colors.white,
-              weight: FontWeight.w800,
-              height: 1.15,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (sub != null) ...[
-              const SizedBox(height: 3),
-              dText(sub, size: 11, color: kMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
-          ],
+  Widget _statCard(
+    String label,
+    String value, {
+    Color? valueColor,
+    String? sub,
+  }) => dCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        dText(label, size: 12, color: kMuted),
+        const SizedBox(height: 4),
+        dText(
+          value,
+          size: 22,
+          color: valueColor ?? Colors.white,
+          weight: FontWeight.w800,
+          height: 1.15,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-      );
+        if (sub != null) ...[
+          const SizedBox(height: 3),
+          dText(
+            sub,
+            size: 11,
+            color: kMuted,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ],
+    ),
+  );
 
   Widget _buildTrendCard() {
     final showScreenTime = _chartTab == 'screen_time';
@@ -212,15 +231,20 @@ class _MetricsPageState extends State<MetricsPage> {
     if (showScreenTime) {
       if (values.isNotEmpty) {
         final avg = (values.fold(0.0, (a, b) => a + b) / values.length).round();
-        subtitle = 'Daily avg: ${formatMinutes(avg)} · Goal: ${formatMinutes(widget.dailyScreenLimitMin)}';
+        subtitle =
+            'Daily avg: ${formatMinutes(avg)} · Goal: ${formatMinutes(widget.dailyScreenLimitMin)}';
       }
     } else if (widget.metrics.prevWeek > 1.0) {
-      final pct = ((widget.metrics.week - widget.metrics.prevWeek) / widget.metrics.prevWeek * 100).round();
+      final pct =
+          ((widget.metrics.week - widget.metrics.prevWeek) /
+                  widget.metrics.prevWeek *
+                  100)
+              .round();
       subtitle = pct < 0
           ? '↓ ${pct.abs()}% vs last week'
           : pct > 0
-              ? '↑ $pct% vs last week'
-              : 'Same as last week';
+          ? '↑ $pct% vs last week'
+          : 'Same as last week';
     }
 
     return dCard(
@@ -270,7 +294,11 @@ class _MetricsPageState extends State<MetricsPage> {
           if (values.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
-              child: dText('Allow access to see your 7-day trend.', size: 13, color: kMuted),
+              child: dText(
+                'Allow access to see your 7-day trend.',
+                size: 13,
+                color: kMuted,
+              ),
             )
           else
             SizedBox(
@@ -321,54 +349,60 @@ class _MetricsPageState extends State<MetricsPage> {
   }
 
   Widget _barRow(String name, String valueLabel, double ratio) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: dText(
-                    name,
-                    size: 15,
-                    weight: FontWeight.w600,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                dText(valueLabel, size: 14, color: kMuted, weight: FontWeight.w600),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: ratio.clamp(0.05, 1.0),
-                minHeight: 5,
-                backgroundColor: kSheet,
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+            Expanded(
+              child: dText(
+                name,
+                size: 15,
+                weight: FontWeight.w600,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
             ),
+            const SizedBox(width: 12),
+            dText(valueLabel, size: 14, color: kMuted, weight: FontWeight.w600),
           ],
         ),
-      );
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: ratio.clamp(0.05, 1.0),
+            minHeight: 5,
+            backgroundColor: kSheet,
+            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final screenMin = widget.usageDetails.todayMinutes ?? widget.screenMinutes;
-    final goalDiff = screenMin != null ? widget.dailyScreenLimitMin - screenMin : null;
+    final goalDiff = screenMin != null
+        ? widget.dailyScreenLimitMin - screenMin
+        : null;
     final goalNote = goalDiff == null
         ? 'Allow access below'
         : goalDiff >= 0
-            ? '${formatMinutes(goalDiff)} under goal'
-            : '${formatMinutes(-goalDiff)} over goal';
+        ? '${formatMinutes(goalDiff)} under goal'
+        : '${formatMinutes(-goalDiff)} over goal';
 
     final topScreenApps = widget.usageDetails.topApps;
-    final maxScreenMin = topScreenApps.isEmpty ? 1 : max(1, topScreenApps.first.minutes);
+    final maxScreenMin = topScreenApps.isEmpty
+        ? 1
+        : max(1, topScreenApps.first.minutes);
     final topScrollApps = widget.metrics.perApp;
-    final maxScrollM = topScrollApps.isEmpty ? 1.0 : max(1.0, topScrollApps.first.metres);
+    final maxScrollM = topScrollApps.isEmpty
+        ? 1.0
+        : max(1.0, topScrollApps.first.metres);
 
     return DesignScreen(
       title: 'Digital Wellbeing',
@@ -396,12 +430,15 @@ class _MetricsPageState extends State<MetricsPage> {
             _statCard(
               'Scroll distance',
               '↕ ${formatDistance(widget.metrics.today)}',
-              sub: 'Limit: ${formatDistance(widget.dailyScrollLimitM.toDouble())}',
+              sub:
+                  'Limit: ${formatDistance(widget.dailyScrollLimitM.toDouble())}',
             ),
             _statCard(
               widget.nextAlarmLabel != null ? 'Next alarm' : 'Next event',
               widget.nextAlarmLabel ?? (widget.nextEventLabel ?? 'None'),
-              sub: widget.nextAlarmLabel != null ? (widget.nextEventLabel ?? 'All clear') : 'Calendar',
+              sub: widget.nextAlarmLabel != null
+                  ? (widget.nextEventLabel ?? 'All clear')
+                  : 'Calendar',
             ),
           ],
         ),
@@ -409,9 +446,11 @@ class _MetricsPageState extends State<MetricsPage> {
         // Time Cost entry card (matching Time_cost.html)
         InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => TimeCostPage(dailyMinutes: screenMin),
-          )),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => TimeCostPage(dailyMinutes: screenMin),
+            ),
+          ),
           child: dCard(
             child: Row(
               children: [
@@ -421,8 +460,16 @@ class _MetricsPageState extends State<MetricsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      dText('See your monthly time cost', size: 15, weight: FontWeight.w700),
-                      dText('Convert your daily screen time into real value.', size: 13, color: kMuted),
+                      dText(
+                        'See your monthly time cost',
+                        size: 15,
+                        weight: FontWeight.w700,
+                      ),
+                      dText(
+                        'Convert your daily screen time into real value.',
+                        size: 13,
+                        color: kMuted,
+                      ),
                     ],
                   ),
                 ),
@@ -452,7 +499,11 @@ class _MetricsPageState extends State<MetricsPage> {
               : Column(
                   children: [
                     for (final app in topScreenApps)
-                      _barRow(app.name, formatMinutes(app.minutes), app.minutes / maxScreenMin),
+                      _barRow(
+                        app.name,
+                        formatMinutes(app.minutes),
+                        app.minutes / maxScreenMin,
+                      ),
                   ],
                 ),
         ),
@@ -464,7 +515,11 @@ class _MetricsPageState extends State<MetricsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                dText('Enable scroll distance tracking', size: 16, weight: FontWeight.w700),
+                dText(
+                  'Enable scroll distance tracking',
+                  size: 16,
+                  weight: FontWeight.w700,
+                ),
                 const SizedBox(height: 4),
                 dText(
                   'Listens only to scroll events to estimate metres scrolled. Never reads screen content; all data stays on your phone.',
@@ -483,7 +538,11 @@ class _MetricsPageState extends State<MetricsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              dText(scrollComparison(widget.metrics.today), size: 15, weight: FontWeight.w600),
+              dText(
+                scrollComparison(widget.metrics.today),
+                size: 15,
+                weight: FontWeight.w600,
+              ),
               const SizedBox(height: 14),
               GridView.count(
                 crossAxisCount: 2,
@@ -509,7 +568,11 @@ class _MetricsPageState extends State<MetricsPage> {
             child: Column(
               children: [
                 for (final app in topScrollApps)
-                  _barRow(app.name, formatDistance(app.metres), app.metres / maxScrollM),
+                  _barRow(
+                    app.name,
+                    formatDistance(app.metres),
+                    app.metres / maxScrollM,
+                  ),
               ],
             ),
           ),
@@ -524,7 +587,11 @@ class _MetricsPageState extends State<MetricsPage> {
                 Icon(Icons.favorite_border, color: widget.accent, size: 20),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: dText('Enjoying Season Launcher? Support the project', size: 14, weight: FontWeight.w600),
+                  child: dText(
+                    'Enjoying Minimalist Smartphone? Support the project',
+                    size: 14,
+                    weight: FontWeight.w600,
+                  ),
                 ),
                 const Icon(Icons.chevron_right, color: Colors.white),
               ],
