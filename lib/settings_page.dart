@@ -683,64 +683,154 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Widget _dailyLimitsCard() {
-    final candidates = widget.apps
-        .where((a) => a['protected'] != 'true')
-        .take(30)
+    final active = _prefs.dailyAppLimits.length;
+    return _navCard(
+      icon: Icons.timer_outlined,
+      title: 'Daily app limits',
+      subtitle: active == 0
+          ? 'Choose apps and block them after a daily time limit'
+          : '$active app${active == 1 ? '' : 's'} have a daily limit',
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => DailyLimitsPage(
+              prefs: _prefs,
+              apps: widget.apps,
+              onChanged: _update,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class DailyLimitsPage extends StatefulWidget {
+  const DailyLimitsPage({
+    super.key,
+    required this.prefs,
+    required this.apps,
+    required this.onChanged,
+  });
+  final LauncherPrefs prefs;
+  final List<Map<String, String>> apps;
+  final ValueChanged<LauncherPrefs> onChanged;
+  @override
+  State<DailyLimitsPage> createState() => _DailyLimitsPageState();
+}
+
+class _DailyLimitsPageState extends State<DailyLimitsPage> {
+  late LauncherPrefs _prefs = widget.prefs;
+  final _search = TextEditingController();
+  static const _options = <int, String>{
+    15: '15 min',
+    30: '30 min',
+    60: '1 hour',
+    120: '2 hours',
+    240: '4 hours',
+  };
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _setLimit(String id, int? minutes) {
+    final next = Map<String, int>.from(_prefs.dailyAppLimits);
+    if (minutes == null) {
+      next.remove(id);
+    } else {
+      next[id] = minutes;
+    }
+    final updated = _prefs.copyWith(dailyAppLimits: next);
+    setState(() => _prefs = updated);
+    widget.onChanged(updated);
+    showMinimalToast(
+      context,
+      minutes == null ? 'Daily limit removed' : 'Daily limit saved',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final apps = widget.apps
+        .where(
+          (app) =>
+              app['protected'] != 'true' &&
+              (query.isEmpty ||
+                  (app['name'] ?? '').toLowerCase().contains(query)),
+        )
         .toList();
-    const options = <int, String>{
-      15: '15 min',
-      30: '30 min',
-      60: '1 hour',
-      120: '2 hours',
-      240: '4 hours',
-    };
-    return dCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          dText('Daily app limits', size: 16, weight: FontWeight.w700),
-          const SizedBox(height: 4),
+    return DesignScreen(
+      title: 'Daily app limits',
+      children: [
+        dText(
+          'Set a daily allowance. When an app reaches it, Minimalist Smartphone blocks it until tomorrow.',
+          size: 14,
+          color: kMuted,
+        ),
+        TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Find an app',
+          ),
+        ),
+        if (_prefs.dailyAppLimits.isNotEmpty)
           dText(
-            'Block an app for the rest of today after its limit.',
+            '${_prefs.dailyAppLimits.length} limits active',
             size: 13,
             color: kMuted,
           ),
-          const SizedBox(height: 8),
-          for (final app in candidates)
-            Row(
-              children: [
-                Expanded(
-                  child: dText(
+        dCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              for (final app in apps)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
                     app['name'] ?? app['id'] ?? '',
-                    size: 14,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                PopupMenuButton<int>(
-                  tooltip: 'Set daily limit',
-                  onSelected: (minutes) {
-                    final next = Map<String, int>.from(_prefs.dailyAppLimits);
-                    next[app['id']!] = minutes;
-                    _update(_prefs.copyWith(dailyAppLimits: next));
-                  },
-                  itemBuilder: (_) => options.entries
-                      .map(
-                        (entry) => PopupMenuItem(
+                  subtitle: Text(
+                    _prefs.dailyAppLimits.containsKey(app['id'])
+                        ? 'Blocks for the rest of today at the limit'
+                        : 'No limit set',
+                  ),
+                  trailing: PopupMenuButton<int?>(
+                    tooltip: 'Change daily limit',
+                    onSelected: (value) => _setLimit(app['id']!, value),
+                    itemBuilder: (_) => [
+                      ..._options.entries.map(
+                        (entry) => PopupMenuItem<int?>(
                           value: entry.key,
                           child: Text(entry.value),
                         ),
-                      )
-                      .toList(),
-                  child: Text(
-                    options[_prefs.dailyAppLimits[app['id']]] ?? 'Off',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem<int?>(
+                        value: null,
+                        child: Text('Remove limit'),
+                      ),
+                    ],
+                    child: Text(
+                      _options[_prefs.dailyAppLimits[app['id']]] ?? 'Set',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
-              ],
-            ),
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
