@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'design_system.dart';
+
+const _settingsChannel = MethodChannel('launcher');
 
 class LauncherPrefs {
   const LauncherPrefs({
@@ -721,6 +724,7 @@ class DailyLimitsPage extends StatefulWidget {
 
 class _DailyLimitsPageState extends State<DailyLimitsPage> {
   late LauncherPrefs _prefs = widget.prefs;
+  late List<Map<String, String>> _availableApps = List.of(widget.apps);
   final _search = TextEditingController();
   static const _options = <int, String>{
     15: '15 min',
@@ -729,6 +733,29 @@ class _DailyLimitsPageState extends State<DailyLimitsPage> {
     120: '2 hours',
     240: '4 hours',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadApps();
+  }
+
+  Future<void> _loadApps() async {
+    try {
+      final raw = await _settingsChannel.invokeListMethod<Map>('apps');
+      if (!mounted || raw == null || raw.isEmpty) return;
+      setState(() {
+        _availableApps =
+            raw.map((app) => Map<String, String>.from(app)).toList()..sort(
+              (a, b) => (a['name'] ?? '').toLowerCase().compareTo(
+                (b['name'] ?? '').toLowerCase(),
+              ),
+            );
+      });
+    } catch (_) {
+      // Keep the list supplied by the launcher if the native refresh fails.
+    }
+  }
 
   @override
   void dispose() {
@@ -755,7 +782,7 @@ class _DailyLimitsPageState extends State<DailyLimitsPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final apps = widget.apps
+    final apps = _availableApps
         .where(
           (app) =>
               app['protected'] != 'true' &&
