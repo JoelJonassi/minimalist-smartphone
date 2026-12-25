@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scroll_service_label">Season Launcher Focus &amp; Scroll</string>
+    <string name="scroll_service_description">Powers Focus app blocking and estimates daily scroll distance using app-open and scroll events only. Never reads screen content; all data stays locally on your phone.</string>
+</resources>
