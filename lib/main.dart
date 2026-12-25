@@ -1579,49 +1579,63 @@ class _LauncherState extends State<Launcher>
   Widget _buildBottomBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                onPressed: () => native.invokeMethod('phone'),
-                icon: const Icon(
-                  Icons.phone_outlined,
-                  color: Colors.white70,
-                  size: 24,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: constraints.maxWidth / 3,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(14),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                tooltip: 'Phone',
-              ),
-              IconButton(
-                onPressed: () => native.invokeMethod('messages'),
-                icon: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: Colors.white70,
-                  size: 23,
+                child: IconButton(
+                  onPressed: openSearchSheet,
+                  icon: const Icon(
+                    Icons.search,
+                    color: Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: 'Search',
                 ),
-                tooltip: 'Messages',
               ),
-              IconButton(
-                onPressed: () => native.invokeMethod('camera'),
-                icon: const Icon(
-                  Icons.camera_alt_outlined,
-                  color: Colors.white70,
-                  size: 24,
-                ),
-                tooltip: 'Camera',
-              ),
-            ],
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              onPressed: openSearchSheet,
-              icon: const Icon(Icons.search, color: Colors.white70, size: 22),
-              tooltip: 'Search',
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  onPressed: () => native.invokeMethod('phone'),
+                  icon: const Icon(
+                    Icons.phone_outlined,
+                    color: Colors.white70,
+                    size: 24,
+                  ),
+                  tooltip: 'Phone',
+                ),
+                IconButton(
+                  onPressed: () => native.invokeMethod('messages'),
+                  icon: const Icon(
+                    Icons.chat_bubble_outline,
+                    color: Colors.white70,
+                    size: 23,
+                  ),
+                  tooltip: 'Messages',
+                ),
+                IconButton(
+                  onPressed: () => native.invokeMethod('camera'),
+                  icon: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: Colors.white70,
+                    size: 24,
+                  ),
+                  tooltip: 'Camera',
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
