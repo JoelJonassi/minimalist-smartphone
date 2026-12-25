@@ -1,6 +1,99 @@
 import 'package:flutter/material.dart';
 import 'design_system.dart';
 
+/// A short, one-time coach mark shown over the real launcher controls after
+/// the first onboarding pages are completed.
+class ContextualGuideOverlay extends StatelessWidget {
+  const ContextualGuideOverlay({
+    super.key,
+    required this.step,
+    required this.onNext,
+    required this.onSkip,
+  });
+
+  final int step;
+  final VoidCallback onNext;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final target = switch (step) {
+      0 => Rect.fromLTWH(size.width - 58, size.height * .36, 44, 220),
+      1 => Rect.fromLTWH(22, size.height * .34, size.width - 44, 150),
+      _ => Rect.fromLTWH(18, size.height - 180, size.width - 36, 110),
+    };
+    const titles = [
+      'Jump with the A–Z rail',
+      'Use one-handed gestures',
+      'Long-press for app actions',
+    ];
+    const descriptions = [
+      'Drag your thumb along the right edge to jump to any letter. Tap ☆ to return to favorites.',
+      'Swipe down for search, left for wellbeing, and right for Preferences.',
+      'Hold an app to pin it, add a mindful pause, block it, hide it, or open app info.',
+    ];
+    final cardTop = step == 0 ? size.height * .12 : size.height * .56;
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withAlpha(178),
+        child: Stack(
+          children: [
+            Positioned(
+              left: target.left - 8,
+              top: target.top - 8,
+              width: target.width + 16,
+              height: target.height + 16,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(step == 0 ? 24 : 18),
+                    border: Border.all(color: Colors.white, width: 2),
+                    color: Colors.transparent,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              top: cardTop,
+              child: dCard(
+                color: const Color(0xff202020),
+                outlined: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    dText('${step + 1} of 3', size: 12, color: kMuted),
+                    const SizedBox(height: 5),
+                    dText(titles[step], size: 20, weight: FontWeight.w800),
+                    const SizedBox(height: 6),
+                    dText(descriptions[step], size: 14, color: kMuted),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: onSkip,
+                          child: const Text('Skip'),
+                        ),
+                        const Spacer(),
+                        FilledButton(
+                          onPressed: onNext,
+                          child: Text(step == 2 ? 'Done' : 'Next'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class OnboardingGuide extends StatefulWidget {
   const OnboardingGuide({
     super.key,

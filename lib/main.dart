@@ -88,6 +88,8 @@ class _LauncherState extends State<Launcher>
   bool _isLoading = false;
   bool _isResumed = true;
   bool _guidePrompted = false;
+  bool _showContextGuide = false;
+  int _contextGuideStep = 0;
   bool _showAlphabetHint = true;
   bool _markingAlphabetHint = false;
   int _lastMinute = DateTime.now().minute;
@@ -318,7 +320,7 @@ class _LauncherState extends State<Launcher>
           !locked) {
         _guidePrompted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) openGuide();
+          if (mounted) openGuide(showContextGuide: true);
         });
       }
       weather();
@@ -615,7 +617,7 @@ class _LauncherState extends State<Launcher>
     load();
   }
 
-  Future<void> openGuide() async {
+  Future<void> openGuide({bool showContextGuide = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (ctx) => OnboardingGuide(
@@ -628,6 +630,12 @@ class _LauncherState extends State<Launcher>
           onFinish: () async {
             final p = await SharedPreferences.getInstance();
             await p.setBool('seen_onboarding_guide', true);
+            if (showContextGuide && mounted) {
+              setState(() {
+                _showContextGuide = true;
+                _contextGuideStep = 0;
+              });
+            }
             if (ctx.mounted) Navigator.of(ctx).pop();
           },
         ),
@@ -1861,6 +1869,26 @@ class _LauncherState extends State<Launcher>
                               ),
                             ),
                           ),
+                        ),
+                      if (_showContextGuide)
+                        ContextualGuideOverlay(
+                          step: _contextGuideStep,
+                          onNext: () {
+                            if (_contextGuideStep >= 2) {
+                              setState(() => _showContextGuide = false);
+                              SharedPreferences.getInstance().then(
+                                (p) => p.setBool('seen_contextual_guide', true),
+                              );
+                            } else {
+                              setState(() => _contextGuideStep++);
+                            }
+                          },
+                          onSkip: () {
+                            setState(() => _showContextGuide = false);
+                            SharedPreferences.getInstance().then(
+                              (p) => p.setBool('seen_contextual_guide', true),
+                            );
+                          },
                         ),
                     ],
                   ),
