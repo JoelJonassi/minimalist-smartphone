@@ -1728,8 +1728,8 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
   bool _ready = false;
   bool _working = false;
   String? _error;
-  late final int _challengeA;
-  late final int _challengeB;
+  late final String _challengeQuestion;
+  late final int _challengeExpected;
   bool _showChallenge = false;
   final _challengeAnswer = TextEditingController();
 
@@ -1738,8 +1738,25 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final seed = widget.pkg.codeUnits.fold<int>(0, (sum, code) => sum + code);
-    _challengeA = 7 + seed % 8;
-    _challengeB = 3 + seed % 7;
+    final mode = seed % 3;
+    if (mode == 0) {
+      final a = 12 + seed % 9;
+      final b = 7 + seed % 8;
+      _challengeQuestion = '$a × $b = ?';
+      _challengeExpected = a * b;
+    } else if (mode == 1) {
+      final divisor = 3 + seed % 8;
+      final quotient = 8 + seed % 9;
+      _challengeQuestion = '${divisor * quotient} ÷ $divisor = ?';
+      _challengeExpected = quotient;
+    } else {
+      final multiplier = 3 + seed % 4;
+      final answer = 7 + seed % 9;
+      final offset = 5 + seed % 10;
+      _challengeQuestion =
+          'Solve for x: $multiplier × x + $offset = ${multiplier * answer + offset}';
+      _challengeExpected = answer;
+    }
     _begin();
   }
 
@@ -1792,8 +1809,7 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
   Future<void> _finish({bool challenge = false}) async {
     if ((!_ready && !challenge) || _working) return;
     if (challenge &&
-        int.tryParse(_challengeAnswer.text.trim()) !=
-            _challengeA + _challengeB) {
+        int.tryParse(_challengeAnswer.text.trim()) != _challengeExpected) {
       setState(() => _error = 'That answer is not correct. Try again.');
       return;
     }
@@ -1918,11 +1934,7 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen>
                 const SizedBox(height: 8),
                 dText('Solve this without pasting:', size: 13, color: kMuted),
                 const SizedBox(height: 8),
-                dText(
-                  '$_challengeA + $_challengeB = ?',
-                  size: 26,
-                  weight: FontWeight.w800,
-                ),
+                dText(_challengeQuestion, size: 26, weight: FontWeight.w800),
                 TextField(
                   controller: _challengeAnswer,
                   keyboardType: TextInputType.number,
