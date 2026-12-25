@@ -176,6 +176,7 @@ class _SettingsPageState extends State<SettingsPage>
   late LauncherPrefs _prefs = widget.prefs;
   late final List<Map<String, String>> _hidden = List.of(widget.hiddenApps);
   late bool _hasCustomLockBackground = widget.hasCustomLockBackground;
+  int _settingsTab = 0;
 
   @override
   void initState() {
@@ -311,59 +312,64 @@ class _SettingsPageState extends State<SettingsPage>
     return DesignScreen(
       title: 'Preferences',
       children: [
-        _navCard(
-          icon: Icons.favorite_border,
-          title: 'Support Minimalist Smartphone',
-          subtitle: 'Donate with Card (Stripe) or PayPal',
-          outlined: true,
-          onTap: widget.onOpenSupport,
-        ),
-        _section('LOOK & ERGONOMICS'),
-        _choiceCard<String>(
-          title: 'App icon style',
-          value: _prefs.iconStyle,
-          options: const [
-            ('monochrome', 'Minimal icons'),
-            ('color', 'Color icons'),
-            ('dots', 'Dots'),
-            ('none', 'Text only'),
-          ],
-          onSelect: (v) => _update(_prefs.copyWith(iconStyle: v)),
-        ),
-        _toggleCard(
-          'Wave alphabet rail',
-          'Slide along A–Z on the edge for instant app access',
-          _prefs.showAlphabet,
-          (v) => _update(_prefs.copyWith(showAlphabet: v)),
-        ),
-        if (_prefs.showAlphabet)
-          _choiceCard<bool>(
-            title: 'Alphabet rail side',
-            value: _prefs.leftHanded,
-            options: const [(false, 'Right edge'), (true, 'Left edge')],
-            onSelect: (v) => _update(_prefs.copyWith(leftHanded: v)),
+        dCard(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: TabBar(
+            onTap: (index) => setState(() => _settingsTab = index),
+            indicator: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(18)),
+            ),
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelColor: Colors.black,
+            unselectedLabelColor: Colors.white70,
+            dividerColor: Colors.transparent,
+            tabs: const [
+              Tab(text: 'Look'),
+              Tab(text: 'Home'),
+              Tab(text: 'System'),
+            ],
           ),
-        _section('SEASON & WEATHER VISUALS'),
-        _choiceCard<String>(
-          title: 'Home atmosphere',
-          value: _prefs.seasonMode,
-          options: const [
-            ('auto', 'Auto'),
-            ('snow', 'Snowfall'),
-            ('cold', 'Cold'),
-            ('freeze', 'Freeze'),
-            ('sun', 'Sun'),
-            ('hot', 'Very hot'),
-            ('still', 'Still'),
-          ],
-          onSelect: (v) => _update(_prefs.copyWith(seasonMode: v)),
         ),
-        if (_prefs.minimalLockScreen)
+        if (_settingsTab == 0) ...[
+          _navCard(
+            icon: Icons.favorite_border,
+            title: 'Support Minimalist Smartphone',
+            subtitle: 'Donate with Card (Stripe) or PayPal',
+            outlined: true,
+            onTap: widget.onOpenSupport,
+          ),
+          _section('LOOK & ERGONOMICS'),
           _choiceCard<String>(
-            title: 'Lock screen atmosphere',
-            value: _prefs.lockAtmosphere,
+            title: 'App icon style',
+            value: _prefs.iconStyle,
             options: const [
-              ('same', 'Same as home'),
+              ('monochrome', 'Minimal icons'),
+              ('color', 'Color icons'),
+              ('dots', 'Dots'),
+              ('none', 'Text only'),
+            ],
+            onSelect: (v) => _update(_prefs.copyWith(iconStyle: v)),
+          ),
+          _toggleCard(
+            'Wave alphabet rail',
+            'Slide along A–Z on the edge for instant app access',
+            _prefs.showAlphabet,
+            (v) => _update(_prefs.copyWith(showAlphabet: v)),
+          ),
+          if (_prefs.showAlphabet)
+            _choiceCard<bool>(
+              title: 'Alphabet rail side',
+              value: _prefs.leftHanded,
+              options: const [(false, 'Right edge'), (true, 'Left edge')],
+              onSelect: (v) => _update(_prefs.copyWith(leftHanded: v)),
+            ),
+          _section('SEASON & WEATHER VISUALS'),
+          _choiceCard<String>(
+            title: 'Home atmosphere',
+            value: _prefs.seasonMode,
+            options: const [
+              ('auto', 'Auto'),
               ('snow', 'Snowfall'),
               ('cold', 'Cold'),
               ('freeze', 'Freeze'),
@@ -371,244 +377,266 @@ class _SettingsPageState extends State<SettingsPage>
               ('hot', 'Very hot'),
               ('still', 'Still'),
             ],
-            onSelect: (v) => _update(_prefs.copyWith(lockAtmosphere: v)),
+            onSelect: (v) => _update(_prefs.copyWith(seasonMode: v)),
           ),
-        _toggleCard(
-          'Background animations',
-          'Snowfall, cold wind, frost, sun, or heatwave',
-          _prefs.animations,
-          (v) => _update(_prefs.copyWith(animations: v)),
-        ),
-        if (_prefs.animations &&
-            (_prefs.seasonMode == 'auto' ||
-                _prefs.seasonMode == 'snow' ||
-                _prefs.seasonMode == 'freeze' ||
-                _prefs.lockAtmosphere == 'snow' ||
-                _prefs.lockAtmosphere == 'freeze'))
-          _choiceCard<String>(
-            title: 'Snow & frost density',
-            value: _prefs.snowDensity,
-            options: const [
-              ('light', 'Light'),
-              ('normal', 'Normal'),
-              ('heavy', 'Heavy'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(snowDensity: v)),
-          ),
-        _section('CLOCK & WEATHER'),
-        _choiceCard<String>(
-          title: 'Clock display style',
-          value: _prefs.clockStyle,
-          options: const [
-            ('weekday', 'Split weekday'),
-            ('circle', 'Circle ring'),
-            ('digital', 'Digital'),
-            ('stacked', 'Stacked'),
-            ('analog', 'Analog'),
-          ],
-          onSelect: (v) => _update(_prefs.copyWith(clockStyle: v)),
-        ),
-        if (_prefs.clockStyle == 'circle' || _prefs.clockStyle == 'analog')
-          _choiceCard<String>(
-            title: 'Clock ring tracks',
-            value: _prefs.ringMode,
-            options: const [
-              ('scroll', 'Daily scroll limit'),
-              ('screen_time', 'Daily screen time'),
-              ('battery', 'Battery'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(ringMode: v)),
-          ),
-        if (_prefs.ringMode == 'scroll')
-          _choiceCard<int>(
-            title: 'Daily scroll distance limit',
-            value: _prefs.dailyScrollLimitM,
-            options: const [
-              (200, '200 m'),
-              (330, '330 m (Eiffel)'),
-              (500, '500 m'),
-              (1000, '1 km'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(dailyScrollLimitM: v)),
-          ),
-        if (_prefs.ringMode == 'screen_time')
-          _choiceCard<int>(
-            title: 'Daily screen time goal',
-            value: _prefs.dailyScreenLimitMin,
-            options: const [
-              (120, '2 hours'),
-              (180, '3 hours'),
-              (240, '4 hours'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(dailyScreenLimitMin: v)),
-          ),
-        _toggleCard(
-          '24-hour clock',
-          _prefs.use24Hour ? 'Showing 14:30 format' : 'Showing 2:30 PM format',
-          _prefs.use24Hour,
-          (v) => _update(_prefs.copyWith(use24Hour: v)),
-        ),
-        _choiceCard<bool>(
-          title: 'Temperature unit',
-          value: _prefs.useFahrenheit,
-          options: const [(false, 'Celsius (°C)'), (true, 'Fahrenheit (°F)')],
-          onSelect: (v) => _update(_prefs.copyWith(useFahrenheit: v)),
-        ),
-        _section('HOME & WELLBEING'),
-        _navCard(
-          icon: Icons.lock_clock,
-          title: 'Block now & Focus schedules',
-          subtitle: 'Temporarily block social media or distracting apps',
-          onTap: widget.onOpenBlocker,
-        ),
-        _toggleCard(
-          'Minimalist lock screen',
-          'Show matching clock and weather when locked',
-          _prefs.minimalLockScreen,
-          (v) => _update(_prefs.copyWith(minimalLockScreen: v)),
-        ),
-        if (_prefs.minimalLockScreen)
-          dCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                dText(
-                  'Lock screen background',
-                  size: 16,
-                  weight: FontWeight.w700,
-                ),
-                const SizedBox(height: 4),
-                dText(
-                  _hasCustomLockBackground
-                      ? 'Using your selected image while the phone is locked.'
-                      : 'Using the launcher background while the phone is locked.',
-                  size: 13,
-                  color: kMuted,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          widget.onPickLockBackground();
-                        },
-                        icon: const Icon(Icons.image_outlined, size: 18),
-                        label: Text(
-                          _hasCustomLockBackground
-                              ? 'Change image'
-                              : 'Choose image',
-                        ),
-                      ),
-                    ),
-                    if (_hasCustomLockBackground) ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Use launcher background',
-                        onPressed: () {
-                          widget.onClearLockBackground();
-                          setState(() => _hasCustomLockBackground = false);
-                        },
-                        icon: const Icon(Icons.refresh),
-                      ),
-                    ],
-                  ],
-                ),
+          if (_prefs.minimalLockScreen)
+            _choiceCard<String>(
+              title: 'Lock screen atmosphere',
+              value: _prefs.lockAtmosphere,
+              options: const [
+                ('same', 'Same as home'),
+                ('snow', 'Snowfall'),
+                ('cold', 'Cold'),
+                ('freeze', 'Freeze'),
+                ('sun', 'Sun'),
+                ('hot', 'Very hot'),
+                ('still', 'Still'),
               ],
+              onSelect: (v) => _update(_prefs.copyWith(lockAtmosphere: v)),
             ),
+          _toggleCard(
+            'Background animations',
+            'Snowfall, cold wind, frost, sun, or heatwave',
+            _prefs.animations,
+            (v) => _update(_prefs.copyWith(animations: v)),
           ),
-        _toggleCard(
-          'Show screen time',
-          'Display today\'s phone usage on home',
-          _prefs.showScreenTime,
-          (v) => _update(_prefs.copyWith(showScreenTime: v)),
-        ),
-        _choiceCard<int>(
-          title: 'Favorites on home',
-          value: _prefs.maxPinned,
-          options: const [(4, '4 apps'), (6, '6 apps'), (8, '8 apps')],
-          onSelect: (v) => _update(_prefs.copyWith(maxPinned: v)),
-        ),
-        _choiceCard<int>(
-          title: 'Mindful pause duration',
-          value: _prefs.pauseSeconds,
-          options: const [(5, '5 sec'), (10, '10 sec'), (15, '15 sec')],
-          onSelect: (v) => _update(_prefs.copyWith(pauseSeconds: v)),
-        ),
-        if (_hidden.isNotEmpty) ...[
-          _section('HIDDEN APPS'),
-          dCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Column(
-              children: _hidden.map((app) {
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: dText(
-                        app['name']!,
-                        size: 15,
-                        weight: FontWeight.w500,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        final id = app['id']!;
-                        widget.onUnhideApp(id);
-                        setState(
-                          () => _hidden.removeWhere((a) => a['id'] == id),
-                        );
-                      },
-                      child: const Text(
-                        'Unhide',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }).toList(),
+          if (_prefs.animations &&
+              (_prefs.seasonMode == 'auto' ||
+                  _prefs.seasonMode == 'snow' ||
+                  _prefs.seasonMode == 'freeze' ||
+                  _prefs.lockAtmosphere == 'snow' ||
+                  _prefs.lockAtmosphere == 'freeze'))
+            _choiceCard<String>(
+              title: 'Snow & frost density',
+              value: _prefs.snowDensity,
+              options: const [
+                ('light', 'Light'),
+                ('normal', 'Normal'),
+                ('heavy', 'Heavy'),
+              ],
+              onSelect: (v) => _update(_prefs.copyWith(snowDensity: v)),
             ),
+          _section('CLOCK & WEATHER'),
+          _choiceCard<String>(
+            title: 'Clock display style',
+            value: _prefs.clockStyle,
+            options: const [
+              ('weekday', 'Split weekday'),
+              ('circle', 'Circle ring'),
+              ('digital', 'Digital'),
+              ('stacked', 'Stacked'),
+              ('analog', 'Analog'),
+            ],
+            onSelect: (v) => _update(_prefs.copyWith(clockStyle: v)),
+          ),
+          if (_prefs.clockStyle == 'circle' || _prefs.clockStyle == 'analog')
+            _choiceCard<String>(
+              title: 'Clock ring tracks',
+              value: _prefs.ringMode,
+              options: const [
+                ('scroll', 'Daily scroll limit'),
+                ('screen_time', 'Daily screen time'),
+                ('battery', 'Battery'),
+              ],
+              onSelect: (v) => _update(_prefs.copyWith(ringMode: v)),
+            ),
+          if (_prefs.ringMode == 'scroll')
+            _choiceCard<int>(
+              title: 'Daily scroll distance limit',
+              value: _prefs.dailyScrollLimitM,
+              options: const [
+                (200, '200 m'),
+                (330, '330 m (Eiffel)'),
+                (500, '500 m'),
+                (1000, '1 km'),
+              ],
+              onSelect: (v) => _update(_prefs.copyWith(dailyScrollLimitM: v)),
+            ),
+          if (_prefs.ringMode == 'screen_time')
+            _choiceCard<int>(
+              title: 'Daily screen time goal',
+              value: _prefs.dailyScreenLimitMin,
+              options: const [
+                (120, '2 hours'),
+                (180, '3 hours'),
+                (240, '4 hours'),
+              ],
+              onSelect: (v) => _update(_prefs.copyWith(dailyScreenLimitMin: v)),
+            ),
+          _toggleCard(
+            '24-hour clock',
+            _prefs.use24Hour
+                ? 'Showing 14:30 format'
+                : 'Showing 2:30 PM format',
+            _prefs.use24Hour,
+            (v) => _update(_prefs.copyWith(use24Hour: v)),
+          ),
+          _choiceCard<bool>(
+            title: 'Temperature unit',
+            value: _prefs.useFahrenheit,
+            options: const [(false, 'Celsius (°C)'), (true, 'Fahrenheit (°F)')],
+            onSelect: (v) => _update(_prefs.copyWith(useFahrenheit: v)),
           ),
         ],
-        _section('SYSTEM'),
-        _navCard(
-          title: 'Default home app',
-          subtitle: widget.isDefaultLauncher
-              ? 'Minimalist Smartphone is active'
-              : 'Tap to set as default launcher',
-          onTap: widget.onOpenHomeSettings,
-        ),
-        _navCard(
-          title: 'Screen time access',
-          subtitle: 'Manage Android usage access permission',
-          onTap: widget.onOpenUsageSettings,
-        ),
-        _navCard(
-          title: 'Precision mode (Accessibility)',
-          subtitle: 'System-wide app blocking and scroll tracking',
-          onTap: widget.onOpenAccessibilitySettings,
-        ),
-        _navCard(
-          title: 'Calendar access',
-          subtitle: 'Show your next upcoming event on the home screen',
-          onTap: widget.onRequestCalendarPermission,
-        ),
-        _section('HELP & SUPPORT'),
-        _navCard(
-          icon: Icons.menu_book_outlined,
-          title: 'App guide & gestures',
-          subtitle: 'Walkthrough of gestures, A–Z wave, and metrics',
-          onTap: widget.onOpenGuide,
-        ),
-        _navCard(
-          icon: Icons.favorite_border,
-          title: 'Support / Donate',
-          subtitle: 'Help keep Minimalist Smartphone free & independent',
-          onTap: widget.onOpenSupport,
-        ),
+        if (_settingsTab == 1) ...[
+          _section('HOME & WELLBEING'),
+          _navCard(
+            icon: Icons.lock_clock,
+            title: 'Block now & Focus schedules',
+            subtitle: 'Temporarily block social media or distracting apps',
+            onTap: widget.onOpenBlocker,
+          ),
+          _toggleCard(
+            'Minimalist lock screen',
+            'Show matching clock and weather when locked',
+            _prefs.minimalLockScreen,
+            (v) => _update(_prefs.copyWith(minimalLockScreen: v)),
+          ),
+          if (_prefs.minimalLockScreen)
+            dCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  dText(
+                    'Lock screen background',
+                    size: 16,
+                    weight: FontWeight.w700,
+                  ),
+                  const SizedBox(height: 4),
+                  dText(
+                    _hasCustomLockBackground
+                        ? 'Using your selected image while the phone is locked.'
+                        : 'Using the launcher background while the phone is locked.',
+                    size: 13,
+                    color: kMuted,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            widget.onPickLockBackground();
+                          },
+                          icon: const Icon(Icons.image_outlined, size: 18),
+                          label: Text(
+                            _hasCustomLockBackground
+                                ? 'Change image'
+                                : 'Choose image',
+                          ),
+                        ),
+                      ),
+                      if (_hasCustomLockBackground) ...[
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Use launcher background',
+                          onPressed: () {
+                            widget.onClearLockBackground();
+                            setState(() => _hasCustomLockBackground = false);
+                          },
+                          icon: const Icon(Icons.refresh),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          _toggleCard(
+            'Show screen time',
+            'Display today\'s phone usage on home',
+            _prefs.showScreenTime,
+            (v) => _update(_prefs.copyWith(showScreenTime: v)),
+          ),
+          _choiceCard<int>(
+            title: 'Favorites on home',
+            value: _prefs.maxPinned,
+            options: const [(4, '4 apps'), (6, '6 apps'), (8, '8 apps')],
+            onSelect: (v) => _update(_prefs.copyWith(maxPinned: v)),
+          ),
+          _choiceCard<int>(
+            title: 'Mindful pause duration',
+            value: _prefs.pauseSeconds,
+            options: const [(5, '5 sec'), (10, '10 sec'), (15, '15 sec')],
+            onSelect: (v) => _update(_prefs.copyWith(pauseSeconds: v)),
+          ),
+          if (_hidden.isNotEmpty) ...[
+            _section('HIDDEN APPS'),
+            dCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                children: _hidden.map((app) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: dText(
+                          app['name']!,
+                          size: 15,
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final id = app['id']!;
+                          widget.onUnhideApp(id);
+                          setState(
+                            () => _hidden.removeWhere((a) => a['id'] == id),
+                          );
+                        },
+                        child: const Text(
+                          'Unhide',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ],
+        if (_settingsTab == 2) ...[
+          _section('SYSTEM'),
+          _navCard(
+            title: 'Default home app',
+            subtitle: widget.isDefaultLauncher
+                ? 'Minimalist Smartphone is active'
+                : 'Tap to set as default launcher',
+            onTap: widget.onOpenHomeSettings,
+          ),
+          _navCard(
+            title: 'Screen time access',
+            subtitle: 'Manage Android usage access permission',
+            onTap: widget.onOpenUsageSettings,
+          ),
+          _navCard(
+            title: 'Precision mode (Accessibility)',
+            subtitle: 'System-wide app blocking and scroll tracking',
+            onTap: widget.onOpenAccessibilitySettings,
+          ),
+          _navCard(
+            title: 'Calendar access',
+            subtitle: 'Show your next upcoming event on the home screen',
+            onTap: widget.onRequestCalendarPermission,
+          ),
+          _section('HELP & SUPPORT'),
+          _navCard(
+            icon: Icons.menu_book_outlined,
+            title: 'App guide & gestures',
+            subtitle: 'Walkthrough of gestures, A–Z wave, and metrics',
+            onTap: widget.onOpenGuide,
+          ),
+          _navCard(
+            icon: Icons.favorite_border,
+            title: 'Support / Donate',
+            subtitle: 'Help keep Minimalist Smartphone free & independent',
+            onTap: widget.onOpenSupport,
+          ),
+        ],
       ],
     );
   }
