@@ -37,15 +37,19 @@ const kSocialMediaPackages = <String>{
 };
 
 class BlockedAppEntry {
-  BlockedAppEntry({required this.untilMs, required this.strict, required this.initialRemainingMs})
-      : _watch = Stopwatch()..start();
+  BlockedAppEntry({
+    required this.untilMs,
+    required this.strict,
+    required this.initialRemainingMs,
+  }) : _watch = Stopwatch()..start();
   final int untilMs;
   final bool strict;
   final int initialRemainingMs;
   final Stopwatch _watch;
 
   bool get isActive => remainingMs > 0;
-  int get remainingMs => (initialRemainingMs - _watch.elapsedMilliseconds).clamp(0, 1 << 50);
+  int get remainingMs =>
+      (initialRemainingMs - _watch.elapsedMilliseconds).clamp(0, 1 << 50);
 }
 
 String formatRemainingMs(int ms) {
@@ -113,20 +117,22 @@ class BlockSchedule {
   TimeOfDay get endTime => TimeOfDay(hour: endHour, minute: endMinute);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'startHour': startHour,
-        'startMinute': startMinute,
-        'endHour': endHour,
-        'endMinute': endMinute,
-        'days': days,
-        'remind': remind,
-        'enabled': enabled,
-        'packages': packages,
-      };
+    'id': id,
+    'title': title,
+    'startHour': startHour,
+    'startMinute': startMinute,
+    'endHour': endHour,
+    'endMinute': endMinute,
+    'days': days,
+    'remind': remind,
+    'enabled': enabled,
+    'packages': packages,
+  };
 
   static BlockSchedule fromJson(Map<String, dynamic> j) {
-    final rawDays = (j['days'] as List?)?.map((e) => e == true).toList() ?? List.filled(7, true);
+    final rawDays =
+        (j['days'] as List?)?.map((e) => e == true).toList() ??
+        List.filled(7, true);
     return BlockSchedule(
       id: (j['id'] as String?) ?? 'sched',
       title: (j['title'] as String?) ?? 'Schedule',
@@ -137,7 +143,8 @@ class BlockSchedule {
       days: rawDays.length == 7 ? rawDays : List.filled(7, true),
       remind: (j['remind'] as bool?) ?? false,
       enabled: (j['enabled'] as bool?) ?? true,
-      packages: (j['packages'] as List?)?.whereType<String>().toList() ?? const [],
+      packages:
+          (j['packages'] as List?)?.whereType<String>().toList() ?? const [],
     );
   }
 
@@ -151,21 +158,22 @@ class BlockSchedule {
     bool? remind,
     bool? enabled,
     List<String>? packages,
-  }) =>
-      BlockSchedule(
-        id: id,
-        title: title ?? this.title,
-        startHour: startHour ?? this.startHour,
-        startMinute: startMinute ?? this.startMinute,
-        endHour: endHour ?? this.endHour,
-        endMinute: endMinute ?? this.endMinute,
-        days: days ?? this.days,
-        remind: remind ?? this.remind,
-        enabled: enabled ?? this.enabled,
-        packages: packages ?? this.packages,
-      );
+  }) => BlockSchedule(
+    id: id,
+    title: title ?? this.title,
+    startHour: startHour ?? this.startHour,
+    startMinute: startMinute ?? this.startMinute,
+    endHour: endHour ?? this.endHour,
+    endMinute: endMinute ?? this.endMinute,
+    days: days ?? this.days,
+    remind: remind ?? this.remind,
+    enabled: enabled ?? this.enabled,
+    packages: packages ?? this.packages,
+  );
 
-  static Future<List<BlockSchedule>> loadAll(List<String> defaultSocialPkgs) async {
+  static Future<List<BlockSchedule>> loadAll(
+    List<String> defaultSocialPkgs,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('focus_schedules_v1');
     if (raw != null && raw.isNotEmpty) {
@@ -207,7 +215,10 @@ class BlockSchedule {
 
   static Future<void> saveAll(List<BlockSchedule> list) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('focus_schedules_v1', jsonEncode(list.map((s) => s.toJson()).toList()));
+    await prefs.setString(
+      'focus_schedules_v1',
+      jsonEncode(list.map((s) => s.toJson()).toList()),
+    );
   }
 }
 
@@ -236,7 +247,8 @@ class BlockerPage extends StatefulWidget {
     int durationMinutes,
     bool strict,
     bool untilMidnight,
-  ) onStartBlock;
+  )
+  onStartBlock;
   final Future<Map<String, BlockedAppEntry>> Function(String pkg) onUnblock;
   final VoidCallback onOpenAccessibility;
   final int initialStepIndex;
@@ -250,7 +262,10 @@ class BlockerPage extends StatefulWidget {
 class _BlockerPageState extends State<BlockerPage> {
   late Map<String, BlockedAppEntry> _blocks = Map.of(widget.activeBlocks);
   final Set<String> _selected = {};
-  late int _stepIndex = widget.initialStepIndex.clamp(0, kBlockDurationSteps.length - 1);
+  late int _stepIndex = widget.initialStepIndex.clamp(
+    0,
+    kBlockDurationSteps.length - 1,
+  );
   bool _strictMode = false;
   Timer? _ticker;
 
@@ -258,7 +273,9 @@ class _BlockerPageState extends State<BlockerPage> {
   void initState() {
     super.initState();
     for (final app in widget.apps) {
-      if (kSocialMediaPackages.contains(app['id']) && !unbreakablePackages.contains(app['id'])) {
+      if (kSocialMediaPackages.contains(app['id']) &&
+          !unbreakablePackages.contains(app['id']) &&
+          widget.activeBlocks[app['id']]?.isActive != true) {
         _selected.add(app['id']!);
       }
     }
@@ -284,7 +301,7 @@ class _BlockerPageState extends State<BlockerPage> {
   }
 
   Future<void> _startSession() async {
-    if (_selected.isEmpty) return;
+    if (!_hasActionableSelection) return;
     final step = kBlockDurationSteps[_stepIndex];
     final updated = await widget.onStartBlock(
       _selected.toList(),
@@ -296,22 +313,35 @@ class _BlockerPageState extends State<BlockerPage> {
     setState(() => _blocks = updated);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Blocked ${_selected.length} app${_selected.length == 1 ? '' : 's'} for ${step.label}'),
+        content: Text(
+          'Blocked ${_selected.length} app${_selected.length == 1 ? '' : 's'} for ${step.label}',
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
   }
+
+  bool _canExtend(String id) {
+    final block = _blocks[id];
+    if (block == null || !block.isActive) return false;
+    return kBlockDurationSteps[_stepIndex].minutes * 60 * 1000 >
+        block.remainingMs;
+  }
+
+  bool get _hasActionableSelection => _selected.any((id) {
+    final block = _blocks[id];
+    return block == null || !block.isActive || _canExtend(id);
+  });
 
   Future<void> _openAppPicker() async {
     final chosen = await showModalBottomSheet<Set<String>>(
       context: context,
       backgroundColor: kSheet,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _AppPickerSheet(
-        apps: widget.apps,
-        initial: _selected,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (_) => _AppPickerSheet(apps: widget.apps, initial: _selected),
     );
     if (chosen != null && mounted) {
       setState(() {
@@ -323,34 +353,39 @@ class _BlockerPageState extends State<BlockerPage> {
   }
 
   void _openPrecisionMode() {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => PrecisionModePage(
-        serviceEnabled: widget.serviceEnabled,
-        onOpenSettings: widget.onOpenAccessibility,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PrecisionModePage(
+          serviceEnabled: widget.serviceEnabled,
+          onOpenSettings: widget.onOpenAccessibility,
+        ),
       ),
-    ));
+    );
   }
 
   void _openSchedules() {
     final socialIds = _installedSocial.map((a) => a['id']!).toList();
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => BlockingSchedulesPage(
-        apps: widget.apps,
-        defaultSocialPackages: socialIds,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BlockingSchedulesPage(
+          apps: widget.apps,
+          defaultSocialPackages: socialIds,
+        ),
       ),
-    ));
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeEntries = _blocks.entries.where((e) => e.value.isActive).toList()
-      ..sort((a, b) => a.value.untilMs.compareTo(b.value.untilMs));
+    final activeEntries =
+        _blocks.entries.where((e) => e.value.isActive).toList()
+          ..sort((a, b) => a.value.untilMs.compareTo(b.value.untilMs));
     final step = kBlockDurationSteps[_stepIndex];
 
-    final selectedItems = _selected
-        .map((id) => (id: id, name: _appName(id)))
-        .toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final selectedItems =
+        _selected.map((id) => (id: id, name: _appName(id))).toList()..sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
 
     // Compute selected apps' combined usage today
     var usedMin = 0;
@@ -370,11 +405,16 @@ class _BlockerPageState extends State<BlockerPage> {
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SlideToBlock(
-            enabled: _selected.isNotEmpty,
-            onDone: _startSession,
-          ),
-          const SizedBox(height: 10),
+          if (_hasActionableSelection) ...[
+            SlideToBlock(
+              enabled: true,
+              label: _selected.any(_canExtend)
+                  ? 'SLIDE TO BLOCK / EXTEND'
+                  : 'SLIDE TO BLOCK',
+              onDone: _startSession,
+            ),
+            const SizedBox(height: 10),
+          ],
           OutlinedButton(
             onPressed: _openSchedules,
             child: const Text('Blocking schedules'),
@@ -391,7 +431,11 @@ class _BlockerPageState extends State<BlockerPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    dText('Used today by selected apps', size: 14, color: kMuted),
+                    dText(
+                      'Used today by selected apps',
+                      size: 14,
+                      color: kMuted,
+                    ),
                     dText(
                       topUsedName != null
                           ? 'Mostly $topUsedName (${_formatShortMin(topUsedMin)})'
@@ -403,7 +447,11 @@ class _BlockerPageState extends State<BlockerPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              dText(_formatShortMin(usedMin), size: 26, weight: FontWeight.w800),
+              dText(
+                _formatShortMin(usedMin),
+                size: 26,
+                weight: FontWeight.w800,
+              ),
             ],
           ),
         ),
@@ -417,14 +465,26 @@ class _BlockerPageState extends State<BlockerPage> {
               outlined: true,
               child: Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: Colors.white, size: 22),
+                  const Icon(
+                    Icons.shield_outlined,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        dText('Enable Precision mode', size: 15, weight: FontWeight.w700),
-                        dText('Block apps even from notifications and recents.', size: 13, color: kMuted),
+                        dText(
+                          'Enable Precision mode',
+                          size: 15,
+                          weight: FontWeight.w700,
+                        ),
+                        dText(
+                          'Block apps even from notifications and recents.',
+                          size: 13,
+                          color: kMuted,
+                        ),
                       ],
                     ),
                   ),
@@ -441,9 +501,19 @@ class _BlockerPageState extends State<BlockerPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.verified_user_outlined, color: Colors.white, size: 18),
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: dText('Precision mode active', size: 14, weight: FontWeight.w600)),
+                  Expanded(
+                    child: dText(
+                      'Precision mode active',
+                      size: 14,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
                   dText('Manage', size: 13, color: kMuted),
                 ],
               ),
@@ -459,7 +529,12 @@ class _BlockerPageState extends State<BlockerPage> {
               children: [
                 dText('Block for', size: 14, color: kMuted),
                 const SizedBox(width: 8),
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: dText(step.label, size: 26, weight: FontWeight.w800))),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: dText(step.label, size: 26, weight: FontWeight.w800),
+                  ),
+                ),
               ],
             ),
             Slider(
@@ -486,7 +561,11 @@ class _BlockerPageState extends State<BlockerPage> {
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: dText('Strict mode', size: 15, weight: FontWeight.w600),
-            subtitle: dText('You can only extend a strict block. Disabling Accessibility, uninstalling the app or using safe mode can bypass it.', size: 13, color: kMuted),
+            subtitle: dText(
+              'You can only extend a strict block. Disabling Accessibility, uninstalling the app or using safe mode can bypass it.',
+              size: 13,
+              color: kMuted,
+            ),
             value: _strictMode,
             onChanged: (v) => setState(() => _strictMode = v),
           ),
@@ -501,7 +580,11 @@ class _BlockerPageState extends State<BlockerPage> {
               label: const Text('Add / edit apps'),
               avatar: const Icon(Icons.add, size: 16, color: Colors.white),
               backgroundColor: kCard,
-              labelStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+              labelStyle: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               side: const BorderSide(color: Color(0xFF4A4A4A)),
               shape: const StadiumBorder(),
               onPressed: _openAppPicker,
@@ -510,7 +593,11 @@ class _BlockerPageState extends State<BlockerPage> {
               ActionChip(
                 label: Text('Social media (${_installedSocial.length})'),
                 backgroundColor: kCard,
-                labelStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                labelStyle: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
                 onPressed: () {
@@ -526,7 +613,11 @@ class _BlockerPageState extends State<BlockerPage> {
             ActionChip(
               label: const Text('7-day detox'),
               backgroundColor: kCard,
-              labelStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+              labelStyle: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               side: BorderSide.none,
               shape: const StadiumBorder(),
               onPressed: () => setState(() => _stepIndex = 8),
@@ -538,7 +629,11 @@ class _BlockerPageState extends State<BlockerPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            dText('${selectedItems.length} app${selectedItems.length == 1 ? '' : 's'}', size: 15, weight: FontWeight.w700),
+            dText(
+              '${selectedItems.length} app${selectedItems.length == 1 ? '' : 's'}',
+              size: 15,
+              weight: FontWeight.w700,
+            ),
             dText('Tap to remove', size: 12, color: kMuted),
           ],
         ),
@@ -551,7 +646,12 @@ class _BlockerPageState extends State<BlockerPage> {
         // Active blocks
         if (activeEntries.isNotEmpty) ...[
           const SizedBox(height: 6),
-          dText('Currently blocked (${activeEntries.length})', size: 14, weight: FontWeight.w700, color: kMuted),
+          dText(
+            'Currently blocked (${activeEntries.length})',
+            size: 14,
+            weight: FontWeight.w700,
+            color: kMuted,
+          ),
           for (final entry in activeEntries)
             dCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -571,15 +671,23 @@ class _BlockerPageState extends State<BlockerPage> {
                             ..clear()
                             ..add(entry.key);
                         });
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                          content: Text('Selected for extension. Slide to block to extend.'),
-                          duration: Duration(seconds: 2),
-                        ));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Selected for extension. Slide to block to extend.',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
                       },
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          dText(_appName(entry.key), size: 16, weight: FontWeight.w600),
+                          dText(
+                            _appName(entry.key),
+                            size: 16,
+                            weight: FontWeight.w600,
+                          ),
                           dText(
                             '${formatRemainingMs(entry.value.remainingMs)} left${entry.value.strict ? ' · Strict' : ''}',
                             size: 13,
@@ -594,15 +702,26 @@ class _BlockerPageState extends State<BlockerPage> {
                   else
                     TextButton(
                       onPressed: () async {
-                        final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                          builder: (_) => NormalUnblockScreen(pkg: entry.key, appName: _appName(entry.key)),
-                        ));
+                        final done = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => NormalUnblockScreen(
+                              pkg: entry.key,
+                              appName: _appName(entry.key),
+                            ),
+                          ),
+                        );
                         if (done == true && mounted) {
                           final updated = await widget.onUnblock(entry.key);
                           if (mounted) setState(() => _blocks = updated);
                         }
                       },
-                      child: const Text('Unblock', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Unblock',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -632,11 +751,15 @@ class _AppPickerSheetState extends State<_AppPickerSheet> {
     final q = _query.trim().toLowerCase();
     final list = q.isEmpty
         ? widget.apps
-        : widget.apps.where((a) => a['name']!.toLowerCase().contains(q)).toList();
+        : widget.apps
+              .where((a) => a['name']!.toLowerCase().contains(q))
+              .toList();
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.72,
           child: Column(
@@ -645,7 +768,10 @@ class _AppPickerSheetState extends State<_AppPickerSheet> {
               Container(
                 width: 48,
                 height: 4,
-                decoration: BoxDecoration(color: kMuted, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: kMuted,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
@@ -661,7 +787,10 @@ class _AppPickerSheetState extends State<_AppPickerSheet> {
                       borderRadius: BorderRadius.circular(24),
                       borderSide: BorderSide.none,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
                   ),
                   onChanged: (v) => setState(() => _query = v),
                 ),
@@ -675,22 +804,30 @@ class _AppPickerSheetState extends State<_AppPickerSheet> {
                     final disabled = unbreakablePackages.contains(id);
                     final isSocial = kSocialMediaPackages.contains(id);
                     return CheckboxListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                      ),
                       value: _picked.contains(id),
                       activeColor: Colors.white,
                       checkColor: Colors.black,
                       side: const BorderSide(color: kMuted),
-                      title: dText(app['name']!, size: 16, weight: FontWeight.w500),
-                      subtitle: isSocial ? dText('Social media', size: 12, color: kMuted) : null,
+                      title: dText(
+                        app['name']!,
+                        size: 16,
+                        weight: FontWeight.w500,
+                      ),
+                      subtitle: isSocial
+                          ? dText('Social media', size: 12, color: kMuted)
+                          : null,
                       onChanged: disabled
                           ? null
                           : (v) => setState(() {
-                                if (v == true) {
-                                  _picked.add(id);
-                                } else {
-                                  _picked.remove(id);
-                                }
-                              }),
+                              if (v == true) {
+                                _picked.add(id);
+                              } else {
+                                _picked.remove(id);
+                              }
+                            }),
                     );
                   },
                 ),
@@ -725,7 +862,8 @@ class PrecisionModePage extends StatefulWidget {
   State<PrecisionModePage> createState() => _PrecisionModePageState();
 }
 
-class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindingObserver {
+class _PrecisionModePageState extends State<PrecisionModePage>
+    with WidgetsBindingObserver {
   late bool _active = widget.serviceEnabled;
 
   @override
@@ -753,15 +891,15 @@ class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindi
   }
 
   Widget _stepCard(String number, Widget content) => dCard(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            dText(number, size: 15, weight: FontWeight.w800),
-            const SizedBox(width: 14),
-            Expanded(child: content),
-          ],
-        ),
-      );
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        dText(number, size: 15, weight: FontWeight.w800),
+        const SizedBox(width: 14),
+        Expanded(child: content),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -772,7 +910,12 @@ class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindi
         child: const Text('Open settings'),
       ),
       children: [
-        dText('Allow accessibility access', size: 26, weight: FontWeight.w800, height: 1.25),
+        dText(
+          'Allow accessibility access',
+          size: 26,
+          weight: FontWeight.w800,
+          height: 1.25,
+        ),
         dText(
           'Precision mode needs this permission to enforce app blocks system-wide and estimate scroll distance. Screen content is never read.',
           size: 14,
@@ -785,7 +928,10 @@ class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindi
               style: TextStyle(color: Colors.white, fontSize: 15, height: 1.4),
               children: [
                 TextSpan(text: 'Tap '),
-                TextSpan(text: 'Open settings', style: TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: 'Open settings',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 TextSpan(text: ' below.'),
               ],
             ),
@@ -798,11 +944,20 @@ class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindi
               style: TextStyle(color: Colors.white, fontSize: 15, height: 1.4),
               children: [
                 TextSpan(text: 'Tap '),
-                TextSpan(text: 'Installed apps', style: TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: 'Installed apps',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 TextSpan(text: ' or '),
-                TextSpan(text: 'Downloaded services', style: TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: 'Downloaded services',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 TextSpan(text: ', then '),
-                TextSpan(text: 'Season Launcher Focus & Scroll', style: TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: 'Season Launcher Focus & Scroll',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 TextSpan(text: '.'),
               ],
             ),
@@ -816,9 +971,15 @@ class _PrecisionModePageState extends State<PrecisionModePage> with WidgetsBindi
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: dText('Precision mode active', size: 15, weight: FontWeight.w500),
+            title: dText(
+              'Precision mode active',
+              size: 15,
+              weight: FontWeight.w500,
+            ),
             subtitle: dText(
-              _active ? 'System-wide protection is enabled' : 'Tap to open Accessibility settings',
+              _active
+                  ? 'System-wide protection is enabled'
+                  : 'Tap to open Accessibility settings',
               size: 13,
               color: kMuted,
             ),
@@ -860,14 +1021,20 @@ class _BlockingSchedulesPageState extends State<BlockingSchedulesPage> {
     if (mounted) setState(() => _schedules = loaded);
   }
 
-  String _fmt(int h, int m) => '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  String _fmt(int h, int m) =>
+      '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
 
   Future<void> _edit(BlockSchedule schedule) async {
-    final updated = await Navigator.of(context).push<BlockSchedule>(MaterialPageRoute(
-      builder: (_) => ScheduleEditorPage(schedule: schedule, apps: widget.apps),
-    ));
+    final updated = await Navigator.of(context).push<BlockSchedule>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ScheduleEditorPage(schedule: schedule, apps: widget.apps),
+      ),
+    );
     if (updated != null) {
-      final next = _schedules.map((s) => s.id == updated.id ? updated : s).toList();
+      final next = _schedules
+          .map((s) => s.id == updated.id ? updated : s)
+          .toList();
       await BlockSchedule.saveAll(next);
       if (mounted) setState(() => _schedules = next);
     }
@@ -886,9 +1053,11 @@ class _BlockingSchedulesPageState extends State<BlockingSchedulesPage> {
       enabled: true,
       packages: widget.defaultSocialPackages,
     );
-    final saved = await Navigator.of(context).push<BlockSchedule>(MaterialPageRoute(
-      builder: (_) => ScheduleEditorPage(schedule: fresh, apps: widget.apps),
-    ));
+    final saved = await Navigator.of(context).push<BlockSchedule>(
+      MaterialPageRoute(
+        builder: (_) => ScheduleEditorPage(schedule: fresh, apps: widget.apps),
+      ),
+    );
     if (saved != null) {
       final next = [..._schedules, saved];
       await BlockSchedule.saveAll(next);
@@ -935,7 +1104,11 @@ class _BlockingSchedulesPageState extends State<BlockingSchedulesPage> {
                     value: s.enabled,
                     onChanged: (v) async {
                       final next = _schedules
-                          .map((item) => item.id == s.id ? item.copyWith(enabled: v) : item)
+                          .map(
+                            (item) => item.id == s.id
+                                ? item.copyWith(enabled: v)
+                                : item,
+                          )
                           .toList();
                       await BlockSchedule.saveAll(next);
                       if (mounted) setState(() => _schedules = next);
@@ -987,7 +1160,10 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
   }
 
   Future<void> _pick(bool isStart) async {
-    final t = await showTimePicker(context: context, initialTime: isStart ? _start : _end);
+    final t = await showTimePicker(
+      context: context,
+      initialTime: isStart ? _start : _end,
+    );
     if (t != null && mounted) {
       setState(() {
         if (isStart) {
@@ -1012,7 +1188,10 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
           decoration: const InputDecoration(hintText: 'Schedule name'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel', style: TextStyle(color: kMuted))),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel', style: TextStyle(color: kMuted)),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(c, ctrl.text.trim()),
             child: const Text('Save', style: TextStyle(color: Colors.white)),
@@ -1031,7 +1210,9 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
       context: context,
       backgroundColor: kSheet,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _AppPickerSheet(apps: widget.apps, initial: _packages),
     );
     if (chosen != null && mounted) {
@@ -1046,10 +1227,10 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final pillItems = _packages
-        .map((id) => (id: id, name: _appName(id)))
-        .toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final pillItems =
+        _packages.map((id) => (id: id, name: _appName(id))).toList()..sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -1064,7 +1245,11 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                 IconButton(
                   onPressed: _rename,
                   tooltip: 'Rename',
-                  icon: const Icon(Icons.edit_outlined, color: Colors.white, size: 20),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
               ],
             ),
@@ -1092,11 +1277,25 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                           borderRadius: BorderRadius.circular(12),
                           onTap: () => _pick(true),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 2,
+                            ),
                             child: Column(
                               children: [
-                                dText('Start', size: 12, color: kMuted, weight: FontWeight.w700, height: 1.1),
-                                dText(_fmt(_start), size: 30, weight: FontWeight.w700, height: 1.15),
+                                dText(
+                                  'Start',
+                                  size: 12,
+                                  color: kMuted,
+                                  weight: FontWeight.w700,
+                                  height: 1.1,
+                                ),
+                                dText(
+                                  _fmt(_start),
+                                  size: 30,
+                                  weight: FontWeight.w700,
+                                  height: 1.15,
+                                ),
                               ],
                             ),
                           ),
@@ -1106,13 +1305,33 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                           borderRadius: BorderRadius.circular(12),
                           onTap: () => _pick(false),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 2,
+                            ),
                             child: Column(
                               children: [
-                                dText('End', size: 12, color: kMuted, weight: FontWeight.w700, height: 1.1),
-                                dText(_fmt(_end), size: 30, weight: FontWeight.w700, height: 1.15),
+                                dText(
+                                  'End',
+                                  size: 12,
+                                  color: kMuted,
+                                  weight: FontWeight.w700,
+                                  height: 1.1,
+                                ),
+                                dText(
+                                  _fmt(_end),
+                                  size: 30,
+                                  weight: FontWeight.w700,
+                                  height: 1.15,
+                                ),
                                 if (_crossesMidnight)
-                                  dText('(next day)', size: 11, color: kMuted, weight: FontWeight.w700, height: 1.1),
+                                  dText(
+                                    '(next day)',
+                                    size: 11,
+                                    color: kMuted,
+                                    weight: FontWeight.w700,
+                                    height: 1.1,
+                                  ),
                               ],
                             ),
                           ),
@@ -1140,7 +1359,10 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                     child: Container(
                       width: 48,
                       height: 4,
-                      decoration: BoxDecoration(color: kMuted, borderRadius: BorderRadius.circular(2)),
+                      decoration: BoxDecoration(
+                        color: kMuted,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1154,15 +1376,24 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                         onTap: () => setState(() => _days[i] = !_days[i]),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          width: math.min(42.0, (MediaQuery.sizeOf(context).width - 44) / 7),
+                          width: math.min(
+                            42.0,
+                            (MediaQuery.sizeOf(context).width - 44) / 7,
+                          ),
                           height: 42,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: selected ? kActiveDay : Colors.transparent,
-                            border: Border.all(color: selected ? Colors.transparent : kMuted),
+                            border: Border.all(
+                              color: selected ? Colors.transparent : kMuted,
+                            ),
                           ),
-                          child: dText(labels[i], size: 14, weight: FontWeight.w800),
+                          child: dText(
+                            labels[i],
+                            size: 14,
+                            weight: FontWeight.w800,
+                          ),
                         ),
                       );
                     }),
@@ -1177,10 +1408,22 @@ class _ScheduleEditorPageState extends State<ScheduleEditorPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(child: dText('Block these apps · ${pillItems.length} selected', size: 14, color: kMuted)),
+                      Expanded(
+                        child: dText(
+                          'Block these apps · ${pillItems.length} selected',
+                          size: 14,
+                          color: kMuted,
+                        ),
+                      ),
                       TextButton(
                         onPressed: _pickApps,
-                        child: const Text('Edit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        child: const Text(
+                          'Edit',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1261,22 +1504,27 @@ class _ScheduleDialPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 30
       ..color = Colors.white;
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), from, sweep, false, arcPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      from,
+      sweep,
+      false,
+      arcPaint,
+    );
 
     // 12, 3, 6, 9 numerals inside the dial ring
-    const marks = [
-      (0, '12'),
-      (1, '3'),
-      (2, '6'),
-      (3, '9'),
-    ];
+    const marks = [(0, '12'), (1, '3'), (2, '6'), (3, '9')];
     for (final (q, label) in marks) {
       final angle = q * math.pi / 2 - math.pi / 2;
       final pos = c + Offset(math.cos(angle), math.sin(angle)) * (r - 36);
       final tp = TextPainter(
         text: TextSpan(
           text: label,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1285,7 +1533,8 @@ class _ScheduleDialPainter extends CustomPainter {
 
     // Start (play) and End (pause) knobs
     final startPos = c + Offset(math.cos(from), math.sin(from)) * r;
-    final endPos = c + Offset(math.cos(from + sweep), math.sin(from + sweep)) * r;
+    final endPos =
+        c + Offset(math.cos(from + sweep), math.sin(from + sweep)) * r;
     final knobFill = Paint()..color = Colors.white;
     final knobStroke = Paint()
       ..color = Colors.black
@@ -1304,8 +1553,22 @@ class _ScheduleDialPainter extends CustomPainter {
 
     canvas.drawCircle(endPos, 17, knobFill);
     canvas.drawCircle(endPos, 17, knobStroke);
-    canvas.drawRect(Rect.fromCenter(center: endPos + const Offset(-3.5, 0), width: 3.5, height: 12), glyph);
-    canvas.drawRect(Rect.fromCenter(center: endPos + const Offset(3.5, 0), width: 3.5, height: 12), glyph);
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: endPos + const Offset(-3.5, 0),
+        width: 3.5,
+        height: 12,
+      ),
+      glyph,
+    );
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: endPos + const Offset(3.5, 0),
+        width: 3.5,
+        height: 12,
+      ),
+      glyph,
+    );
   }
 
   @override
@@ -1343,7 +1606,10 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
   @override
   void initState() {
     super.initState();
-    _remaining = (widget.untilMs - DateTime.now().millisecondsSinceEpoch).clamp(0, 1 << 50);
+    _remaining = (widget.untilMs - DateTime.now().millisecondsSinceEpoch).clamp(
+      0,
+      1 << 50,
+    );
     _refresh();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
   }
@@ -1385,7 +1651,12 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
                 ),
               ),
               const SizedBox(height: 28),
-              dText(widget.appName, size: 30, weight: FontWeight.w800, align: TextAlign.center),
+              dText(
+                widget.appName,
+                size: 30,
+                weight: FontWeight.w800,
+                align: TextAlign.center,
+              ),
               const SizedBox(height: 10),
               dText(
                 'Blocked for ${formatRemainingMs(rem)}',
@@ -1412,15 +1683,26 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
                 const SizedBox(height: 10),
                 TextButton(
                   onPressed: () async {
-                    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                      builder: (_) => NormalUnblockScreen(pkg: widget.pkg, appName: widget.appName),
-                    ));
+                    final done = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => NormalUnblockScreen(
+                          pkg: widget.pkg,
+                          appName: widget.appName,
+                        ),
+                      ),
+                    );
                     if (done == true) {
                       await widget.onUnblockEarly();
                       if (context.mounted) Navigator.of(context).pop();
                     }
                   },
-                  child: const Text('Unblock early', style: TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Unblock early',
+                    style: TextStyle(
+                      color: kMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -1432,7 +1714,11 @@ class _BlockedAppShieldScreenState extends State<BlockedAppShieldScreen> {
 }
 
 class NormalUnblockScreen extends StatefulWidget {
-  const NormalUnblockScreen({super.key, required this.pkg, required this.appName});
+  const NormalUnblockScreen({
+    super.key,
+    required this.pkg,
+    required this.appName,
+  });
   final String pkg;
   final String appName;
 
@@ -1440,7 +1726,8 @@ class NormalUnblockScreen extends StatefulWidget {
   State<NormalUnblockScreen> createState() => _NormalUnblockScreenState();
 }
 
-class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsBindingObserver {
+class _NormalUnblockScreenState extends State<NormalUnblockScreen>
+    with WidgetsBindingObserver {
   final _sentence = TextEditingController();
   Timer? _timer;
   int _remaining = 60 * 1000;
@@ -1456,7 +1743,8 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsB
   }
 
   Future<void> _begin() async {
-    final ms = await blockChannel.invokeMethod<int>('beginUnblock', widget.pkg) ?? 0;
+    final ms =
+        await blockChannel.invokeMethod<int>('beginUnblock', widget.pkg) ?? 0;
     if (!mounted) return;
     if (ms == 0) {
       Navigator.of(context).pop(false);
@@ -1467,7 +1755,10 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsB
   }
 
   Future<void> _tick() async {
-    final ms = await blockChannel.invokeMethod<int>('unblockWaitRemaining', widget.pkg);
+    final ms = await blockChannel.invokeMethod<int>(
+      'unblockWaitRemaining',
+      widget.pkg,
+    );
     if (!mounted) return;
     setState(() {
       _remaining = ms ?? 60 * 1000;
@@ -1512,7 +1803,8 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsB
     } else {
       setState(() {
         _working = false;
-        _error = 'Type a complete sentence of at least five words, ending with punctuation.';
+        _error =
+            'Type a complete sentence of at least five words, ending with punctuation.';
       });
     }
   }
@@ -1556,7 +1848,11 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsB
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                dText('Why do you need to unblock?', size: 14, weight: FontWeight.w700),
+                dText(
+                  'Why do you need to unblock?',
+                  size: 14,
+                  weight: FontWeight.w700,
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _sentence,
@@ -1567,7 +1863,8 @@ class _NormalUnblockScreenState extends State<NormalUnblockScreen> with WidgetsB
                   contextMenuBuilder: (_, _) => const SizedBox.shrink(),
                   inputFormatters: [
                     TextInputFormatter.withFunction((oldValue, newValue) {
-                      if (newValue.text.length - oldValue.text.length > 1) return oldValue;
+                      if (newValue.text.length - oldValue.text.length > 1)
+                        return oldValue;
                       return newValue;
                     }),
                   ],

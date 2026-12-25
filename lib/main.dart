@@ -217,7 +217,13 @@ class _LauncherState extends State<Launcher>
     try {
       final bytes = await native.invokeMethod<Uint8List>('icon', pkg);
       if (mounted) {
-        setState(() => _iconCache[pkg] = bytes);
+        _iconCache[pkg] = bytes;
+        // Alphabet scrubbing can rebuild the app list many times per second.
+        // Keep the native icon result cached, but defer the rebuild until the
+        // gesture ends so it cannot starve the sky animation or touch events.
+        if (!scrubbingAlphabet) {
+          setState(() {});
+        }
       }
     } catch (_) {
       _iconCache[pkg] = null;
