@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design_system.dart';
 
 class OnboardingGuide extends StatefulWidget {
   const OnboardingGuide({
@@ -41,24 +42,27 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
     }
   }
 
-  Widget _tipRow(IconData icon, String title, String desc) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: widget.accent, size: 20),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w400)),
-                  const SizedBox(height: 2),
-                  Text(desc, style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.35)),
-                ],
+  Widget _tipCard(IconData icon, String title, String desc) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: dCard(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    dText(title, size: 15, weight: FontWeight.w700),
+                    const SizedBox(height: 2),
+                    dText(desc, size: 13, color: kMuted),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
 
@@ -68,35 +72,32 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
     required String subtitle,
     Widget? extra,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      children: [
+        const SizedBox(height: 28),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: const Color(0xff141414),
+              color: kCard,
               shape: BoxShape.circle,
-              border: Border.all(color: widget.accent.withAlpha(140)),
+              border: Border.all(color: Colors.white, width: 1.2),
             ),
-            child: Icon(icon, color: widget.accent, size: 28),
+            child: Icon(icon, color: Colors.white, size: 26),
           ),
+        ),
+        const SizedBox(height: 24),
+        dText(title, size: 32, weight: FontWeight.w800, height: 1.18),
+        const SizedBox(height: 12),
+        dText(subtitle, size: 15, color: kMuted),
+        if (extra != null) ...[
           const SizedBox(height: 24),
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w300)),
-          const SizedBox(height: 12),
-          Text(
-            subtitle,
-            style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.5, fontWeight: FontWeight.w300),
-          ),
-          if (extra != null) ...[
-            const SizedBox(height: 24),
-            extra,
-          ],
+          extra,
         ],
-      ),
+      ],
     );
   }
 
@@ -109,17 +110,14 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+              padding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${_index + 1} / $_total',
-                    style: const TextStyle(color: Colors.white60, fontSize: 13),
-                  ),
+                  dText('${_index + 1} / $_total', size: 13, color: kMuted, weight: FontWeight.w700),
                   TextButton(
                     onPressed: widget.onFinish,
-                    child: const Text('Skip', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w300)),
+                    child: const Text('Skip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -137,55 +135,45 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                   ),
                   _slide(
                     icon: Icons.sort_by_alpha,
-                    title: 'One-handed A–Z wave',
+                    title: 'One-handed\nA–Z wave',
                     subtitle:
                         'Slide your thumb along the A–Z edge rail to jump straight to any letter, then scroll freely through neighboring letters.',
                     extra: Column(
                       children: [
-                        _tipRow(Icons.star_border, 'Pin favorites', 'Long-press any app to pin it to your home list, add a mindful pause, or hide it.'),
-                        _tipRow(Icons.keyboard_return, 'Back to favorites', 'Slide up to ☆, tap Favorites, or press Home.'),
+                        _tipCard(Icons.star_border, 'Pin favorites', 'Long-press any app to pin it, add a mindful pause, block, or hide it.'),
+                        _tipCard(Icons.keyboard_return, 'Back to favorites', 'Slide up to ☆, tap Favorites, or press Home.'),
                       ],
                     ),
                   ),
                   _slide(
                     icon: Icons.touch_app_outlined,
-                    title: 'Gestures & quick taps',
+                    title: 'Gestures &\nquick taps',
                     subtitle: 'Everything on the home screen is built for effortless one-handed reach:',
                     extra: Column(
                       children: [
-                        _tipRow(Icons.south, 'Swipe down', 'Instant app search & built-in calculator.'),
-                        _tipRow(Icons.west, 'Swipe left', 'Open scroll distance & screen time metrics.'),
-                        _tipRow(Icons.east, 'Swipe right', 'Open Preferences & clock/weather styles.'),
-                        _tipRow(Icons.ads_click, 'Tap header items', 'Clock → Alarms · Date → Calendar · Temp → Forecast.'),
+                        _tipCard(Icons.south, 'Swipe down', 'Instant app search & built-in calculator.'),
+                        _tipCard(Icons.west, 'Swipe left', 'Digital Wellbeing, time cost & scroll metrics.'),
+                        _tipCard(Icons.east, 'Swipe right', 'Preferences, clock & weather atmospheres.'),
+                        _tipCard(Icons.ads_click, 'Tap header items', 'Clock → Alarms · Date → Calendar · Temp → Forecast.'),
                       ],
                     ),
                   ),
                   _slide(
-                    icon: Icons.bar_chart_rounded,
-                    title: 'Mindful metrics',
+                    icon: Icons.verified_user_outlined,
+                    title: 'Focus & mindful\nmetrics',
                     subtitle:
-                        'See how far you scroll in metres and how long you spend on your phone. All data stays strictly on your device.',
-                    extra: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                        'Block distracting apps system-wide with Precision mode, track screen time and scroll distance — all stored locally on your phone.',
+                    extra: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         OutlinedButton(
                           onPressed: widget.onOpenUsageSettings,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white38),
-                            shape: const StadiumBorder(),
-                          ),
                           child: const Text('Allow screen time'),
                         ),
+                        const SizedBox(height: 10),
                         OutlinedButton(
                           onPressed: widget.onOpenAccessibilitySettings,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white38),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Text('Enable scroll tracker'),
+                          child: const Text('Enable Precision mode'),
                         ),
                       ],
                     ),
@@ -194,18 +182,12 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                     icon: Icons.home_outlined,
                     title: 'You’re all set',
                     subtitle:
-                        'Customize your clock style, snowfall/freeze/cold/sun/hot animations, lock screen, and scroll limit anytime in Preferences.',
+                        'Customize your clock style, snowfall/freeze/cold/sun/hot animations, lock screen, and blocking schedules anytime in Preferences.',
                     extra: !widget.isDefaultLauncher
                         ? OutlinedButton.icon(
                             onPressed: widget.onSetDefaultLauncher,
                             icon: const Icon(Icons.check_circle_outline, size: 18),
                             label: const Text('Set as default home screen'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: BorderSide(color: widget.accent),
-                              shape: const StadiumBorder(),
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            ),
                           )
                         : null,
                   ),
@@ -213,33 +195,29 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 28),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(_total, (i) {
                       final active = i == _index;
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
-                        margin: const EdgeInsets.only(right: 6),
-                        width: active ? 20 : 6,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: active ? 22 : 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: active ? widget.accent : Colors.white24,
+                          color: active ? Colors.white : kCard,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       );
                     }),
                   ),
-                  const Spacer(),
-                  ElevatedButton(
+                  const SizedBox(height: 16),
+                  FilledButton(
                     onPressed: _next,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-                    ),
                     child: Text(isLast ? 'Get started' : 'Next'),
                   ),
                 ],

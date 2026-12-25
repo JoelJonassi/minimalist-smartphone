@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'design_system.dart';
 
 class LauncherPrefs {
   const LauncherPrefs({
@@ -22,23 +23,23 @@ class LauncherPrefs {
     this.minimalLockScreen = true,
   });
 
-  final String seasonMode; // 'auto', 'snow', 'cold', 'freeze', 'sun', 'hot', 'still'
-  final String lockAtmosphere; // 'same', 'snow', 'cold', 'freeze', 'sun', 'hot', 'still'
+  final String seasonMode;
+  final String lockAtmosphere;
   final bool animations;
-  final String snowDensity; // 'light', 'normal', 'heavy'
+  final String snowDensity;
   final bool use24Hour;
-  final String clockStyle; // 'weekday', 'circle', 'digital', 'stacked', 'analog'
-  final String ringMode; // 'scroll', 'screen_time', 'battery'
-  final int dailyScrollLimitM; // 200, 330, 500, 1000
-  final int dailyScreenLimitMin; // 120, 180, 240
+  final String clockStyle;
+  final String ringMode;
+  final int dailyScrollLimitM;
+  final int dailyScreenLimitMin;
   final bool useFahrenheit;
   final bool showScreenTime;
-  final int maxPinned; // 4, 6, 8
-  final int pauseSeconds; // 5, 10, 15
-  final String iconStyle; // 'monochrome', 'color', 'dots', 'none'
-  final bool leftHanded; // Alphabet rail on left edge
-  final bool showAlphabet; // Show wave alphabet rail
-  final bool minimalLockScreen; // Show minimalist clock on lock screen
+  final int maxPinned;
+  final int pauseSeconds;
+  final String iconStyle;
+  final bool leftHanded;
+  final bool showAlphabet;
+  final bool minimalLockScreen;
 
   static String _migrateAtmosphere(String? raw, String fallback) {
     if (raw == 'winter') return 'snow';
@@ -191,30 +192,21 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   }
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-        child: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-            letterSpacing: 1.4,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        padding: const EdgeInsets.only(top: 6),
+        child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
       );
 
-  Widget _choiceRow<T>({
+  Widget _choiceCard<T>({
     required String title,
     required T value,
     required List<(T, String)> options,
     required ValueChanged<T> onSelect,
   }) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+      dCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w300, color: Colors.white)),
+            dText(title, size: 16, weight: FontWeight.w700),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -226,12 +218,14 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
                   selected: selected,
                   onSelected: (_) => onSelect(opt.$1),
                   selectedColor: Colors.white,
-                  backgroundColor: const Color(0xff181818),
+                  backgroundColor: kSheet,
                   labelStyle: TextStyle(
-                    color: selected ? Colors.black : Colors.white70,
-                    fontWeight: selected ? FontWeight.w500 : FontWeight.w300,
+                    color: selected ? Colors.black : Colors.white,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 13,
                   ),
-                  side: BorderSide(color: selected ? Colors.white : Colors.white24),
+                  side: BorderSide(color: selected ? Colors.white : const Color(0xFF4A4A4A)),
+                  shape: const StadiumBorder(),
                   showCheckmark: false,
                 );
               }).toList(),
@@ -240,96 +234,112 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         ),
       );
 
-  Widget _toggle(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
-        title: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w300, color: Colors.white)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 13, color: Colors.white54)),
-        value: value,
-        activeThumbColor: Colors.black,
-        activeTrackColor: Colors.white,
-        inactiveThumbColor: Colors.white54,
-        inactiveTrackColor: const Color(0xff1e1e1e),
-        onChanged: onChanged,
+  Widget _toggleCard(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => dCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: dText(title, size: 16, weight: FontWeight.w600),
+          subtitle: dText(subtitle, size: 13, color: kMuted),
+          value: value,
+          onChanged: onChanged,
+        ),
+      );
+
+  Widget _navCard({
+    IconData? icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool outlined = false,
+  }) =>
+      InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: dCard(
+          outlined: outlined,
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: Colors.white, size: 22),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    dText(title, size: 16, weight: FontWeight.w700),
+                    const SizedBox(height: 2),
+                    dText(subtitle, size: 13, color: kMuted),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white),
+            ],
+          ),
+        ),
       );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        elevation: 0,
-        title: const Text('Preferences', style: TextStyle(fontWeight: FontWeight.w300, fontSize: 22)),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: widget.onOpenSupport,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xff141414),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white24),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.favorite_border, color: Colors.white, size: 22),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Support Season Launcher', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w400)),
-                          SizedBox(height: 2),
-                          Text('Donate with Card (Stripe) or PayPal', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: Colors.white60),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          _section('LOOK & ERGONOMICS'),
-          _choiceRow<String>(
-            title: 'App icon style',
-            value: _prefs.iconStyle,
+    return DesignScreen(
+      title: 'Preferences',
+      children: [
+        _navCard(
+          icon: Icons.favorite_border,
+          title: 'Support Season Launcher',
+          subtitle: 'Donate with Card (Stripe) or PayPal',
+          outlined: true,
+          onTap: widget.onOpenSupport,
+        ),
+        _section('LOOK & ERGONOMICS'),
+        _choiceCard<String>(
+          title: 'App icon style',
+          value: _prefs.iconStyle,
+          options: const [
+            ('monochrome', 'Minimal icons'),
+            ('color', 'Color icons'),
+            ('dots', 'Dots'),
+            ('none', 'Text only'),
+          ],
+          onSelect: (v) => _update(_prefs.copyWith(iconStyle: v)),
+        ),
+        _toggleCard(
+          'Wave alphabet rail',
+          'Slide along A–Z on the edge for instant app access',
+          _prefs.showAlphabet,
+          (v) => _update(_prefs.copyWith(showAlphabet: v)),
+        ),
+        if (_prefs.showAlphabet)
+          _choiceCard<bool>(
+            title: 'Alphabet rail side',
+            value: _prefs.leftHanded,
             options: const [
-              ('monochrome', 'Minimal icons'),
-              ('color', 'Color icons'),
-              ('dots', 'Dots'),
-              ('none', 'Text only'),
+              (false, 'Right edge'),
+              (true, 'Left edge'),
             ],
-            onSelect: (v) => _update(_prefs.copyWith(iconStyle: v)),
+            onSelect: (v) => _update(_prefs.copyWith(leftHanded: v)),
           ),
-          _toggle(
-            'Wave alphabet rail',
-            'Slide along A–Z on the edge for instant app access',
-            _prefs.showAlphabet,
-            (v) => _update(_prefs.copyWith(showAlphabet: v)),
-          ),
-          if (_prefs.showAlphabet)
-            _choiceRow<bool>(
-              title: 'Alphabet rail side',
-              value: _prefs.leftHanded,
-              options: const [
-                (false, 'Right edge'),
-                (true, 'Left edge'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(leftHanded: v)),
-            ),
-          _section('SEASON & WEATHER VISUALS'),
-          _choiceRow<String>(
-            title: 'Home atmosphere',
-            value: _prefs.seasonMode,
+        _section('SEASON & WEATHER VISUALS'),
+        _choiceCard<String>(
+          title: 'Home atmosphere',
+          value: _prefs.seasonMode,
+          options: const [
+            ('auto', 'Auto'),
+            ('snow', 'Snowfall'),
+            ('cold', 'Cold'),
+            ('freeze', 'Freeze'),
+            ('sun', 'Sun'),
+            ('hot', 'Very hot'),
+            ('still', 'Still'),
+          ],
+          onSelect: (v) => _update(_prefs.copyWith(seasonMode: v)),
+        ),
+        if (_prefs.minimalLockScreen)
+          _choiceCard<String>(
+            title: 'Lock screen atmosphere',
+            value: _prefs.lockAtmosphere,
             options: const [
-              ('auto', 'Auto'),
+              ('same', 'Same as home'),
               ('snow', 'Snowfall'),
               ('cold', 'Cold'),
               ('freeze', 'Freeze'),
@@ -337,214 +347,190 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
               ('hot', 'Very hot'),
               ('still', 'Still'),
             ],
-            onSelect: (v) => _update(_prefs.copyWith(seasonMode: v)),
+            onSelect: (v) => _update(_prefs.copyWith(lockAtmosphere: v)),
           ),
-          if (_prefs.minimalLockScreen)
-            _choiceRow<String>(
-              title: 'Lock screen atmosphere',
-              value: _prefs.lockAtmosphere,
-              options: const [
-                ('same', 'Same as home'),
-                ('snow', 'Snowfall'),
-                ('cold', 'Cold'),
-                ('freeze', 'Freeze'),
-                ('sun', 'Sun'),
-                ('hot', 'Very hot'),
-                ('still', 'Still'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(lockAtmosphere: v)),
-            ),
-          _toggle(
-            'Background animations',
-            'Snowfall, cold wind, frost, sun, or heatwave',
-            _prefs.animations,
-            (v) => _update(_prefs.copyWith(animations: v)),
-          ),
-          if (_prefs.animations &&
-              (_prefs.seasonMode == 'auto' ||
-                  _prefs.seasonMode == 'snow' ||
-                  _prefs.seasonMode == 'freeze' ||
-                  _prefs.lockAtmosphere == 'snow' ||
-                  _prefs.lockAtmosphere == 'freeze'))
-            _choiceRow<String>(
-              title: 'Snow & frost density',
-              value: _prefs.snowDensity,
-              options: const [
-                ('light', 'Light'),
-                ('normal', 'Normal'),
-                ('heavy', 'Heavy'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(snowDensity: v)),
-            ),
-          _section('CLOCK & WEATHER'),
-          _choiceRow<String>(
-            title: 'Clock display style',
-            value: _prefs.clockStyle,
+        _toggleCard(
+          'Background animations',
+          'Snowfall, cold wind, frost, sun, or heatwave',
+          _prefs.animations,
+          (v) => _update(_prefs.copyWith(animations: v)),
+        ),
+        if (_prefs.animations &&
+            (_prefs.seasonMode == 'auto' ||
+                _prefs.seasonMode == 'snow' ||
+                _prefs.seasonMode == 'freeze' ||
+                _prefs.lockAtmosphere == 'snow' ||
+                _prefs.lockAtmosphere == 'freeze'))
+          _choiceCard<String>(
+            title: 'Snow & frost density',
+            value: _prefs.snowDensity,
             options: const [
-              ('weekday', 'Split weekday'),
-              ('circle', 'Circle ring'),
-              ('digital', 'Digital'),
-              ('stacked', 'Stacked'),
-              ('analog', 'Analog'),
+              ('light', 'Light'),
+              ('normal', 'Normal'),
+              ('heavy', 'Heavy'),
             ],
-            onSelect: (v) => _update(_prefs.copyWith(clockStyle: v)),
+            onSelect: (v) => _update(_prefs.copyWith(snowDensity: v)),
           ),
-          if (_prefs.clockStyle == 'circle' || _prefs.clockStyle == 'analog')
-            _choiceRow<String>(
-              title: 'Clock ring tracks',
-              value: _prefs.ringMode,
-              options: const [
-                ('scroll', 'Daily scroll limit'),
-                ('screen_time', 'Daily screen time'),
-                ('battery', 'Battery'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(ringMode: v)),
-            ),
-          if (_prefs.ringMode == 'scroll')
-            _choiceRow<int>(
-              title: 'Daily scroll distance limit',
-              value: _prefs.dailyScrollLimitM,
-              options: const [
-                (200, '200 m'),
-                (330, '330 m (Eiffel)'),
-                (500, '500 m'),
-                (1000, '1 km'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(dailyScrollLimitM: v)),
-            ),
-          if (_prefs.ringMode == 'screen_time')
-            _choiceRow<int>(
-              title: 'Daily screen time goal',
-              value: _prefs.dailyScreenLimitMin,
-              options: const [
-                (120, '2 hours'),
-                (180, '3 hours'),
-                (240, '4 hours'),
-              ],
-              onSelect: (v) => _update(_prefs.copyWith(dailyScreenLimitMin: v)),
-            ),
-          _toggle(
-            '24-hour clock',
-            _prefs.use24Hour ? 'Showing 14:30 format' : 'Showing 2:30 PM format',
-            _prefs.use24Hour,
-            (v) => _update(_prefs.copyWith(use24Hour: v)),
-          ),
-          _choiceRow<bool>(
-            title: 'Temperature unit',
-            value: _prefs.useFahrenheit,
-            options: const [
-              (false, 'Celsius (°C)'),
-              (true, 'Fahrenheit (°F)'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(useFahrenheit: v)),
-          ),
-          _section('HOME & WELLBEING'),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            leading: const Icon(Icons.lock_clock, color: Colors.white70),
-            title: const Text('Focus & App Blocker', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Temporarily block social media or distracting apps', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onOpenBlocker,
-          ),
-          _toggle(
-            'Minimalist lock screen',
-            'Show matching clock and snowfall when screen is locked',
-            _prefs.minimalLockScreen,
-            (v) => _update(_prefs.copyWith(minimalLockScreen: v)),
-          ),
-          _toggle(
-            'Show screen time',
-            'Display today\'s phone usage on home',
-            _prefs.showScreenTime,
-            (v) => _update(_prefs.copyWith(showScreenTime: v)),
-          ),
-          _choiceRow<int>(
-            title: 'Favorites on home',
-            value: _prefs.maxPinned,
-            options: const [
-              (4, '4 apps'),
-              (6, '6 apps'),
-              (8, '8 apps'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(maxPinned: v)),
-          ),
-          _choiceRow<int>(
-            title: 'Mindful pause duration',
-            value: _prefs.pauseSeconds,
-            options: const [
-              (5, '5 sec'),
-              (10, '10 sec'),
-              (15, '15 sec'),
-            ],
-            onSelect: (v) => _update(_prefs.copyWith(pauseSeconds: v)),
-          ),
-          if (_hidden.isNotEmpty) ...[
-            _section('HIDDEN APPS'),
-            ..._hidden.map((app) => ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                  title: Text(app['name']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w300)),
-                  trailing: TextButton(
-                    onPressed: () {
-                      final id = app['id']!;
-                      widget.onUnhideApp(id);
-                      setState(() => _hidden.removeWhere((a) => a['id'] == id));
-                    },
-                    child: const Text('Unhide', style: TextStyle(color: Colors.white70)),
-                  ),
-                )),
+        _section('CLOCK & WEATHER'),
+        _choiceCard<String>(
+          title: 'Clock display style',
+          value: _prefs.clockStyle,
+          options: const [
+            ('weekday', 'Split weekday'),
+            ('circle', 'Circle ring'),
+            ('digital', 'Digital'),
+            ('stacked', 'Stacked'),
+            ('analog', 'Analog'),
           ],
-          _section('SYSTEM'),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: const Text('Default home app', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: Text(
-              widget.isDefaultLauncher ? 'Season Launcher is active' : 'Tap to set as default launcher',
-              style: const TextStyle(fontSize: 13, color: Colors.white54),
+          onSelect: (v) => _update(_prefs.copyWith(clockStyle: v)),
+        ),
+        if (_prefs.clockStyle == 'circle' || _prefs.clockStyle == 'analog')
+          _choiceCard<String>(
+            title: 'Clock ring tracks',
+            value: _prefs.ringMode,
+            options: const [
+              ('scroll', 'Daily scroll limit'),
+              ('screen_time', 'Daily screen time'),
+              ('battery', 'Battery'),
+            ],
+            onSelect: (v) => _update(_prefs.copyWith(ringMode: v)),
+          ),
+        if (_prefs.ringMode == 'scroll')
+          _choiceCard<int>(
+            title: 'Daily scroll distance limit',
+            value: _prefs.dailyScrollLimitM,
+            options: const [
+              (200, '200 m'),
+              (330, '330 m (Eiffel)'),
+              (500, '500 m'),
+              (1000, '1 km'),
+            ],
+            onSelect: (v) => _update(_prefs.copyWith(dailyScrollLimitM: v)),
+          ),
+        if (_prefs.ringMode == 'screen_time')
+          _choiceCard<int>(
+            title: 'Daily screen time goal',
+            value: _prefs.dailyScreenLimitMin,
+            options: const [
+              (120, '2 hours'),
+              (180, '3 hours'),
+              (240, '4 hours'),
+            ],
+            onSelect: (v) => _update(_prefs.copyWith(dailyScreenLimitMin: v)),
+          ),
+        _toggleCard(
+          '24-hour clock',
+          _prefs.use24Hour ? 'Showing 14:30 format' : 'Showing 2:30 PM format',
+          _prefs.use24Hour,
+          (v) => _update(_prefs.copyWith(use24Hour: v)),
+        ),
+        _choiceCard<bool>(
+          title: 'Temperature unit',
+          value: _prefs.useFahrenheit,
+          options: const [
+            (false, 'Celsius (°C)'),
+            (true, 'Fahrenheit (°F)'),
+          ],
+          onSelect: (v) => _update(_prefs.copyWith(useFahrenheit: v)),
+        ),
+        _section('HOME & WELLBEING'),
+        _navCard(
+          icon: Icons.lock_clock,
+          title: 'Block now & Focus schedules',
+          subtitle: 'Temporarily block social media or distracting apps',
+          onTap: widget.onOpenBlocker,
+        ),
+        _toggleCard(
+          'Minimalist lock screen',
+          'Show matching clock and weather when locked',
+          _prefs.minimalLockScreen,
+          (v) => _update(_prefs.copyWith(minimalLockScreen: v)),
+        ),
+        _toggleCard(
+          'Show screen time',
+          'Display today\'s phone usage on home',
+          _prefs.showScreenTime,
+          (v) => _update(_prefs.copyWith(showScreenTime: v)),
+        ),
+        _choiceCard<int>(
+          title: 'Favorites on home',
+          value: _prefs.maxPinned,
+          options: const [
+            (4, '4 apps'),
+            (6, '6 apps'),
+            (8, '8 apps'),
+          ],
+          onSelect: (v) => _update(_prefs.copyWith(maxPinned: v)),
+        ),
+        _choiceCard<int>(
+          title: 'Mindful pause duration',
+          value: _prefs.pauseSeconds,
+          options: const [
+            (5, '5 sec'),
+            (10, '10 sec'),
+            (15, '15 sec'),
+          ],
+          onSelect: (v) => _update(_prefs.copyWith(pauseSeconds: v)),
+        ),
+        if (_hidden.isNotEmpty) ...[
+          _section('HIDDEN APPS'),
+          dCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: _hidden.map((app) {
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(child: dText(app['name']!, size: 15, weight: FontWeight.w500)),
+                    TextButton(
+                      onPressed: () {
+                        final id = app['id']!;
+                        widget.onUnhideApp(id);
+                        setState(() => _hidden.removeWhere((a) => a['id'] == id));
+                      },
+                      child: const Text('Unhide', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                );
+              }).toList(),
             ),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white38),
-            onTap: widget.onOpenHomeSettings,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: const Text('Screen time access', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Manage Android usage access permission', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onOpenUsageSettings,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: const Text('Scroll distance tracker', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Focus blocking and scroll tracking (stays on device)', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onOpenAccessibilitySettings,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: const Text('Calendar access', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Show your next upcoming event on the home screen', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onRequestCalendarPermission,
-          ),
-          _section('HELP & SUPPORT'),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            leading: const Icon(Icons.menu_book_outlined, color: Colors.white70),
-            title: const Text('App guide & gestures', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Walkthrough of gestures, A–Z wave, and metrics', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onOpenGuide,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            leading: const Icon(Icons.favorite_border, color: Colors.white70),
-            title: const Text('Support / Donate', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w300)),
-            subtitle: const Text('Help keep Season Launcher free & independent', style: TextStyle(fontSize: 13, color: Colors.white60)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white60),
-            onTap: widget.onOpenSupport,
           ),
         ],
-      ),
+        _section('SYSTEM'),
+        _navCard(
+          title: 'Default home app',
+          subtitle: widget.isDefaultLauncher ? 'Season Launcher is active' : 'Tap to set as default launcher',
+          onTap: widget.onOpenHomeSettings,
+        ),
+        _navCard(
+          title: 'Screen time access',
+          subtitle: 'Manage Android usage access permission',
+          onTap: widget.onOpenUsageSettings,
+        ),
+        _navCard(
+          title: 'Precision mode (Accessibility)',
+          subtitle: 'System-wide app blocking and scroll tracking',
+          onTap: widget.onOpenAccessibilitySettings,
+        ),
+        _navCard(
+          title: 'Calendar access',
+          subtitle: 'Show your next upcoming event on the home screen',
+          onTap: widget.onRequestCalendarPermission,
+        ),
+        _section('HELP & SUPPORT'),
+        _navCard(
+          icon: Icons.menu_book_outlined,
+          title: 'App guide & gestures',
+          subtitle: 'Walkthrough of gestures, A–Z wave, and metrics',
+          onTap: widget.onOpenGuide,
+        ),
+        _navCard(
+          icon: Icons.favorite_border,
+          title: 'Support / Donate',
+          subtitle: 'Help keep Season Launcher free & independent',
+          onTap: widget.onOpenSupport,
+        ),
+      ],
     );
   }
 }

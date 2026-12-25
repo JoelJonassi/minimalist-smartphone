@@ -542,7 +542,8 @@ class MainActivity : FlutterActivity() {
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packageManager.queryIntentActivities(main, 0)
             .map { mapOf("id" to it.activityInfo.packageName, "name" to it.loadLabel(packageManager).toString()) }
-            .filter { !FocusBlocks.protected(this, it["id"] ?: "") }
+            .filter { it["id"] != packageName }
+            .map { it + ("protected" to FocusBlocks.protected(this, it.getValue("id")).toString()) }
             .distinctBy { it["id"] }
     }
 

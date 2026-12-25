@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'design_system.dart';
+import 'time_cost_page.dart';
 
 String formatDistance(double metres) {
   if (metres >= 1000) {
@@ -161,47 +163,33 @@ class MetricsPage extends StatefulWidget {
 }
 
 class _MetricsPageState extends State<MetricsPage> {
-  String _chartTab = 'screen_time'; // 'screen_time' or 'scroll'
+  String _chartTab = 'screen_time';
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
-        child: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-            letterSpacing: 1.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        padding: const EdgeInsets.only(top: 6),
+        child: dText(title, size: 12, color: kMuted, weight: FontWeight.w700),
       );
 
-  Widget _statCard(String label, String value, {Color? valueColor, String? sub}) => Container(
+  Widget _statCard(String label, String value, {Color? valueColor, String? sub}) => dCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xff121212),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white12),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            dText(label, size: 12, color: kMuted),
             const SizedBox(height: 4),
-            Text(
+            dText(
               value,
-              style: TextStyle(
-                color: valueColor ?? Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w300,
-              ),
+              size: 22,
+              color: valueColor ?? Colors.white,
+              weight: FontWeight.w800,
+              height: 1.15,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             if (sub != null) ...[
-              const SizedBox(height: 2),
-              Text(sub, style: const TextStyle(color: Colors.white54, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 3),
+              dText(sub, size: 11, color: kMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ],
         ),
@@ -224,7 +212,7 @@ class _MetricsPageState extends State<MetricsPage> {
     if (showScreenTime) {
       if (values.isNotEmpty) {
         final avg = (values.fold(0.0, (a, b) => a + b) / values.length).round();
-        subtitle = 'Daily average: ${formatMinutes(avg)} · Goal: ${formatMinutes(widget.dailyScreenLimitMin)}';
+        subtitle = 'Daily avg: ${formatMinutes(avg)} · Goal: ${formatMinutes(widget.dailyScreenLimitMin)}';
       }
     } else if (widget.metrics.prevWeek > 1.0) {
       final pct = ((widget.metrics.week - widget.metrics.prevWeek) / widget.metrics.prevWeek * 100).round();
@@ -235,112 +223,105 @@ class _MetricsPageState extends State<MetricsPage> {
               : 'Same as last week';
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xff121212),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('Screen time'),
-                  selected: showScreenTime,
-                  onSelected: (_) => setState(() => _chartTab = 'screen_time'),
-                  selectedColor: Colors.white,
-                  backgroundColor: const Color(0xff1c1c1c),
-                  labelStyle: TextStyle(
-                    color: showScreenTime ? Colors.black : Colors.white70,
-                    fontSize: 12,
-                    fontWeight: showScreenTime ? FontWeight.w500 : FontWeight.w300,
-                  ),
-                  showCheckmark: false,
+    return dCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ChoiceChip(
+                label: const Text('Screen time'),
+                selected: showScreenTime,
+                onSelected: (_) => setState(() => _chartTab = 'screen_time'),
+                selectedColor: Colors.white,
+                backgroundColor: kSheet,
+                labelStyle: TextStyle(
+                  color: showScreenTime ? Colors.black : Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Scroll distance'),
-                  selected: !showScreenTime,
-                  onSelected: (_) => setState(() => _chartTab = 'scroll'),
-                  selectedColor: Colors.white,
-                  backgroundColor: const Color(0xff1c1c1c),
-                  labelStyle: TextStyle(
-                    color: !showScreenTime ? Colors.black : Colors.white70,
-                    fontSize: 12,
-                    fontWeight: !showScreenTime ? FontWeight.w500 : FontWeight.w300,
-                  ),
-                  showCheckmark: false,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                showCheckmark: false,
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Scroll distance'),
+                selected: !showScreenTime,
+                onSelected: (_) => setState(() => _chartTab = 'scroll'),
+                selectedColor: Colors.white,
+                backgroundColor: kSheet,
+                labelStyle: TextStyle(
+                  color: !showScreenTime ? Colors.black : Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 10),
-              Text(subtitle, style: TextStyle(color: widget.accent, fontSize: 12)),
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                showCheckmark: false,
+              ),
             ],
-            const SizedBox(height: 14),
-            if (values.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('Allow access to see your 7-day trend.', style: TextStyle(color: Colors.white60, fontSize: 13)),
-              )
-            else
-              SizedBox(
-                height: 112,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: List.generate(values.length, (i) {
-                    final isToday = i == values.length - 1;
-                    final frac = (values[i] / maxVal).clamp(0.04, 1.0);
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: FractionallySizedBox(
-                                  heightFactor: frac,
-                                  child: Container(
-                                    width: 14,
-                                    decoration: BoxDecoration(
-                                      color: isToday ? widget.accent : Colors.white38,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 10),
+            dText(subtitle, size: 13, color: kMuted),
+          ],
+          const SizedBox(height: 14),
+          if (values.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: dText('Allow access to see your 7-day trend.', size: 13, color: kMuted),
+            )
+          else
+            SizedBox(
+              height: 112,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: List.generate(values.length, (i) {
+                  final isToday = i == values.length - 1;
+                  final frac = (values[i] / maxVal).clamp(0.05, 1.0);
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: frac,
+                                child: Container(
+                                  width: 14,
+                                  decoration: BoxDecoration(
+                                    color: isToday ? Colors.white : kActiveDay,
+                                    borderRadius: BorderRadius.circular(7),
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              labels[i],
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isToday ? Colors.white : Colors.white60,
-                                fontWeight: isToday ? FontWeight.w500 : FontWeight.w300,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 8),
+                          dText(
+                            labels[i],
+                            size: 11,
+                            color: isToday ? Colors.white : kMuted,
+                            weight: isToday ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ],
                       ),
-                    );
-                  }),
-                ),
+                    ),
+                  );
+                }),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
   Widget _barRow(String name, String valueLabel, double ratio) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -348,24 +329,26 @@ class _MetricsPageState extends State<MetricsPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
+                  child: dText(
                     name,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w300),
+                    size: 15,
+                    weight: FontWeight.w600,
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(valueLabel, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                dText(valueLabel, size: 14, color: kMuted, weight: FontWeight.w600),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 6),
             ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: ratio.clamp(0.05, 1.0),
-                minHeight: 4,
-                backgroundColor: Colors.white12,
-                valueColor: AlwaysStoppedAnimation<Color>(widget.accent),
+                minHeight: 5,
+                backgroundColor: kSheet,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             ),
           ],
@@ -377,182 +360,178 @@ class _MetricsPageState extends State<MetricsPage> {
     final screenMin = widget.usageDetails.todayMinutes ?? widget.screenMinutes;
     final goalDiff = screenMin != null ? widget.dailyScreenLimitMin - screenMin : null;
     final goalNote = goalDiff == null
-        ? 'Tap below to allow access'
+        ? 'Allow access below'
         : goalDiff >= 0
-            ? '${formatMinutes(goalDiff)} under daily goal'
-            : '${formatMinutes(-goalDiff)} over daily goal';
+            ? '${formatMinutes(goalDiff)} under goal'
+            : '${formatMinutes(-goalDiff)} over goal';
 
     final topScreenApps = widget.usageDetails.topApps;
     final maxScreenMin = topScreenApps.isEmpty ? 1 : max(1, topScreenApps.first.minutes);
     final topScrollApps = widget.metrics.perApp;
     final maxScrollM = topScrollApps.isEmpty ? 1.0 : max(1.0, topScrollApps.first.metres);
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        elevation: 0,
-        title: const Text('Digital Wellbeing', style: TextStyle(fontWeight: FontWeight.w300, fontSize: 22)),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
-        children: [
-          _section('TODAY AT A GLANCE'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.75,
-              children: [
-                _statCard(
-                  'Screen time',
-                  screenMin == null ? '--' : formatMinutes(screenMin),
-                  valueColor: widget.accent,
-                  sub: goalNote,
-                ),
-                _statCard(
-                  'Phone unlocks',
-                  '${widget.unlocks}',
-                  sub: 'Times unlocked today',
-                ),
-                _statCard(
-                  'Scroll distance',
-                  '↕ ${formatDistance(widget.metrics.today)}',
-                  sub: 'Limit: ${formatDistance(widget.dailyScrollLimitM.toDouble())}',
-                ),
-                _statCard(
-                  widget.nextAlarmLabel != null ? 'Next alarm' : 'Next event',
-                  widget.nextAlarmLabel ?? (widget.nextEventLabel ?? 'None'),
-                  sub: widget.nextAlarmLabel != null ? (widget.nextEventLabel ?? 'All clear') : 'Calendar',
-                ),
-              ],
+    return DesignScreen(
+      title: 'Digital Wellbeing',
+      children: [
+        _section('TODAY AT A GLANCE'),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.55,
+          children: [
+            _statCard(
+              'Screen time',
+              screenMin == null ? '--' : formatMinutes(screenMin),
+              valueColor: widget.accent,
+              sub: goalNote,
             ),
-          ),
-          if (screenMin == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-              child: OutlinedButton(
-                onPressed: widget.onOpenUsageSettings,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white38),
-                  shape: const StadiumBorder(),
-                ),
-                child: const Text('Allow screen time access'),
-              ),
+            _statCard(
+              'Phone unlocks',
+              '${widget.unlocks}',
+              sub: 'Times unlocked today',
             ),
-          _section('7-DAY TREND'),
-          _buildTrendCard(),
-          _section('TOP APPS BY SCREEN TIME'),
-          if (topScreenApps.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-              child: Text(
-                'No app usage recorded yet today (or screen time access not granted).',
-                style: TextStyle(color: Colors.white60, fontSize: 13),
-              ),
-            )
-          else
-            ...topScreenApps.map((app) => _barRow(app.name, formatMinutes(app.minutes), app.minutes / maxScreenMin)),
-          _section('SCROLL DISTANCE'),
-          if (!widget.metrics.enabled)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xff141414),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Enable scroll distance tracking',
-                      style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w400),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Listens only to scroll events to estimate metres scrolled. Never reads screen content; all data stays on your phone.',
-                      style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: widget.onEnableScrollTracker,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white54),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Text('Open Accessibility settings'),
-                    ),
-                  ],
-                ),
-              ),
+            _statCard(
+              'Scroll distance',
+              '↕ ${formatDistance(widget.metrics.today)}',
+              sub: 'Limit: ${formatDistance(widget.dailyScrollLimitM.toDouble())}',
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Text(
-              scrollComparison(widget.metrics.today),
-              style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w300),
+            _statCard(
+              widget.nextAlarmLabel != null ? 'Next alarm' : 'Next event',
+              widget.nextAlarmLabel ?? (widget.nextEventLabel ?? 'None'),
+              sub: widget.nextAlarmLabel != null ? (widget.nextEventLabel ?? 'All clear') : 'Calendar',
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.2,
-              children: [
-                _statCard('This week', formatDistance(widget.metrics.week)),
-                _statCard('This month', formatDistance(widget.metrics.month)),
-                _statCard('This year', formatDistance(widget.metrics.year)),
-                _statCard('All time', formatDistance(widget.metrics.allTime)),
-              ],
-            ),
-          ),
-          if (topScrollApps.isNotEmpty) ...[
-            _section('MOST SCROLLED APPS TODAY'),
-            ...topScrollApps.map((app) => _barRow(app.name, formatDistance(app.metres), app.metres / maxScrollM)),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: widget.onOpenSupport,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xff121212),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: widget.accent.withAlpha(100)),
+        ),
+
+        // Time Cost entry card (matching Time_cost.html)
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => TimeCostPage(dailyMinutes: screenMin),
+          )),
+          child: dCard(
+            child: Row(
+              children: [
+                const Icon(Icons.euro_rounded, color: Colors.white, size: 22),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      dText('See your monthly time cost', size: 15, weight: FontWeight.w700),
+                      dText('Convert your daily screen time into real value.', size: 13, color: kMuted),
+                    ],
+                  ),
                 ),
-                child: Row(
+                const Icon(Icons.chevron_right, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+
+        if (screenMin == null)
+          OutlinedButton(
+            onPressed: widget.onOpenUsageSettings,
+            child: const Text('Allow screen time access'),
+          ),
+
+        _section('7-DAY TREND'),
+        _buildTrendCard(),
+
+        _section('TOP APPS BY SCREEN TIME'),
+        dCard(
+          child: topScreenApps.isEmpty
+              ? dText(
+                  'No app usage recorded yet today (or screen time access not granted).',
+                  size: 13,
+                  color: kMuted,
+                )
+              : Column(
                   children: [
-                    Icon(Icons.favorite_border, color: widget.accent, size: 20),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Text(
-                        'Enjoying Season Launcher? Support the project',
-                        style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w300),
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, color: Colors.white60, size: 20),
+                    for (final app in topScreenApps)
+                      _barRow(app.name, formatMinutes(app.minutes), app.minutes / maxScreenMin),
                   ],
                 ),
+        ),
+
+        _section('SCROLL DISTANCE'),
+        if (!widget.metrics.enabled)
+          dCard(
+            outlined: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                dText('Enable scroll distance tracking', size: 16, weight: FontWeight.w700),
+                const SizedBox(height: 4),
+                dText(
+                  'Listens only to scroll events to estimate metres scrolled. Never reads screen content; all data stays on your phone.',
+                  size: 13,
+                  color: kMuted,
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: widget.onEnableScrollTracker,
+                  child: const Text('Open settings'),
+                ),
+              ],
+            ),
+          ),
+        dCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              dText(scrollComparison(widget.metrics.today), size: 15, weight: FontWeight.w600),
+              const SizedBox(height: 14),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 2.0,
+                children: [
+                  _statCard('This week', formatDistance(widget.metrics.week)),
+                  _statCard('This month', formatDistance(widget.metrics.month)),
+                  _statCard('This year', formatDistance(widget.metrics.year)),
+                  _statCard('All time', formatDistance(widget.metrics.allTime)),
+                ],
               ),
+            ],
+          ),
+        ),
+
+        if (topScrollApps.isNotEmpty) ...[
+          _section('MOST SCROLLED APPS TODAY'),
+          dCard(
+            child: Column(
+              children: [
+                for (final app in topScrollApps)
+                  _barRow(app.name, formatDistance(app.metres), app.metres / maxScrollM),
+              ],
             ),
           ),
         ],
-      ),
+
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: widget.onOpenSupport,
+          child: dCard(
+            child: Row(
+              children: [
+                Icon(Icons.favorite_border, color: widget.accent, size: 20),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: dText('Enjoying Season Launcher? Support the project', size: 14, weight: FontWeight.w600),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'blocker_page.dart';
+import 'design_system.dart';
 import 'metrics_page.dart';
 import 'onboarding_guide.dart';
 import 'settings_page.dart';
@@ -29,7 +30,7 @@ void main() {
   ));
   runApp(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: Colors.black),
+      theme: buildMinimalistTheme(),
       home: const Launcher()));
 }
 
@@ -494,12 +495,16 @@ class _LauncherState extends State<Launcher>
   }
 
   Future<void> openBlocker() async {
+    final todayByApp = {
+      for (final a in usageDetails.topApps) a.id: a.minutes,
+    };
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => BlockerPage(
-        apps: apps,
+        apps: apps.where((a) => a['protected'] != 'true').toList(),
         activeBlocks: blockedApps,
         serviceEnabled: blockerServiceEnabled,
         accent: seasonAccent,
+        todayUsageByApp: todayByApp,
         onStartBlock: (pkgs, mins, strict, untilMidnight) async {
           final res = await native.invokeMethod<Map>('startFocusBlock', {
             'packages': pkgs,
@@ -724,7 +729,7 @@ class _LauncherState extends State<Launcher>
       SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         item(pinned.contains(id) ? 'Remove from favorites' : 'Pin to favorites (up to ${userPrefs.maxPinned})', pinned, 'pinned'),
         item(paused.contains(id) ? 'Remove mindful pause' : 'Add ${userPrefs.pauseSeconds}s mindful pause', paused, 'paused'),
-        ListTile(
+        if (app['protected'] != 'true') ListTile(
           title: Text(blockedApps[id]?.isActive == true ? 'Manage focus block' : 'Block for 30 min'),
           onTap: () async {
             Navigator.pop(context);
@@ -897,10 +902,12 @@ class _LauncherState extends State<Launcher>
     );
 
     return SizedBox(
-      height: 82,
+      width: 312,
+      height: 144,
       child: Stack(
         alignment: Alignment.center,
         children: [
+          Positioned.fill(child: Image.asset('assets/orbit.png', fit: BoxFit.fill, excludeFromSemantics: true)),
           // Top half of the giant weekday letters
           ClipRect(
             clipper: const _HorizontalBandClipper(0.0, 0.36),
@@ -950,7 +957,9 @@ class _LauncherState extends State<Launcher>
         clockFace = SizedBox(
           width: 152,
           height: 152,
-          child: CustomPaint(
+          child: Stack(fit: StackFit.expand, children: [
+            Positioned.fill(child: Transform.scale(scale: 1.28, child: const OrbitMark(child: SizedBox.shrink()))),
+            CustomPaint(
             painter: CircleClockPainter(
               progress: ringProgress,
               color: ringAccent ? seasonAccent : Colors.white,
@@ -980,6 +989,7 @@ class _LauncherState extends State<Launcher>
               ),
             ),
           ),
+          ]),
         );
       case 'analog':
         clockFace = SizedBox(
@@ -1594,51 +1604,74 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 16,
+          left: 20,
+          right: 20,
+          top: 10,
           bottom: MediaQuery.of(context).viewInsets.bottom + 16,
         ),
         child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.65,
+          height: MediaQuery.of(context).size.height * 0.72,
           child: Column(
             children: [
+              Container(
+                width: 48,
+                height: 4,
+                decoration: BoxDecoration(color: kMuted, borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _controller,
                 autofocus: true,
-                style: light(24),
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w500),
                 decoration: InputDecoration(
                   hintText: 'Search apps or calculate...',
-                  hintStyle: const TextStyle(color: Colors.white38, fontWeight: FontWeight.w300),
-                  prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                  hintStyle: const TextStyle(color: kMuted, fontWeight: FontWeight.w500),
+                  filled: true,
+                  fillColor: kCard,
+                  prefixIcon: const Icon(Icons.search, color: kMuted),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white54),
+                          icon: const Icon(Icons.close, color: kMuted),
                           onPressed: () {
                             _controller.clear();
                             setState(() => _query = '');
                           },
                         )
                       : null,
-                  border: InputBorder.none,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 ),
                 onChanged: (v) => setState(() => _query = v),
                 onSubmitted: (_) {
                   if (found.length == 1) widget.onOpen(found.first);
                 },
               ),
-              const Divider(color: Colors.white12),
+              const SizedBox(height: 12),
               if (mathResult != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calculate_outlined, color: Colors.white60),
-                  title: Text('= $mathResult', style: light(28)),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: mathResult));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Copied $mathResult'), duration: const Duration(seconds: 1)),
-                    );
-                  },
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: mathResult));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Copied $mathResult'), duration: const Duration(seconds: 1)),
+                      );
+                    },
+                    child: dCard(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calculate_outlined, color: Colors.white),
+                          const SizedBox(width: 12),
+                          Expanded(child: dText('= $mathResult', size: 24, weight: FontWeight.w800)),
+                          dText('Copy', size: 13, color: kMuted),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               Expanded(
                 child: ListView.builder(
@@ -1646,14 +1679,24 @@ class _QuickSearchSheetState extends State<_QuickSearchSheet> {
                   itemBuilder: (_, i) {
                     final a = found[i];
                     return InkWell(
+                      borderRadius: BorderRadius.circular(14),
                       onTap: () => widget.onOpen(a),
                       onLongPress: () => widget.onOptions(a),
                       child: SizedBox(
-                        height: 50,
+                        height: 52,
                         child: Row(children: [
                           widget.buildIcon(a['id']!, size: 24),
                           Expanded(
-                            child: Text(a['name']!, style: light(21), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              a['name']!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ]),
                       ),
