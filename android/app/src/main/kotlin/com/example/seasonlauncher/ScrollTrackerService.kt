@@ -22,16 +22,41 @@ class ScrollTrackerService : AccessibilityService() {
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private var lastInterceptPkg: String? = null
     private var lastInterceptAt: Long = 0L
+    private var foregroundPkg: String? = null
+    private var foregroundStartedAt = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) return
+        recordForegroundTime(pkg)
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handleWindowChanged(pkg)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> handleScrolled(event, pkg)
         }
+    }
+
+    private fun recordForegroundTime(pkg: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = foregroundPkg
+        if (previous != null && foregroundStartedAt > 0L) {
+            val seconds = ((now - foregroundStartedAt) / 1000L).coerceAtLeast(0L)
+            if (seconds > 0L) {
+                val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val today = dayFmt.format(Date())
+                val key = "time_${today}_$previous"
+                val total = prefs.getLong(key, 0L) + seconds
+                prefs.edit().putLong(key, total).apply()
+                val limit = getSharedPreferences(BLOCKER_PREFS, Context.MODE_PRIVATE)
+                    .getInt("limit_$previous", 0)
+                if (limit > 0 && total >= limit * 60L && !FocusBlocks.protected(this, previous)) {
+                    FocusBlocks.blockUntilMidnight(this, previous, false)
+                }
+            }
+        }
+        foregroundPkg = pkg
+        foregroundStartedAt = now
     }
 
     private fun handleWindowChanged(pkg: String) {

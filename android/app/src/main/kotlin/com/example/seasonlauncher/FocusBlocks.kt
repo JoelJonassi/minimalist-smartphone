@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -64,6 +65,16 @@ object FocusBlocks {
             .putInt("boot_$pkg", boot(context))
             .putBoolean("strict_$pkg", p.getBoolean("strict_$pkg", false) || strict)
             .commit()
+    }
+
+    fun blockUntilMidnight(context: Context, pkg: String, strict: Boolean) {
+        val now = Calendar.getInstance()
+        now.add(Calendar.DAY_OF_YEAR, 1)
+        now.set(Calendar.HOUR_OF_DAY, 0)
+        now.set(Calendar.MINUTE, 0)
+        now.set(Calendar.SECOND, 0)
+        now.set(Calendar.MILLISECOND, 0)
+        start(context, pkg, now.timeInMillis - System.currentTimeMillis(), strict)
     }
 
     fun strict(context: Context, pkg: String) = prefs(context).getBoolean("strict_$pkg", false)

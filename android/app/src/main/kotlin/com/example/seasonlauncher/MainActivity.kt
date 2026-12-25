@@ -248,6 +248,19 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    "setDailyAppLimits" -> {
+                        val limits = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                        val prefs = getSharedPreferences(ScrollTrackerService.BLOCKER_PREFS, Context.MODE_PRIVATE)
+                        val edit = prefs.edit()
+                        prefs.all.keys.filter { it.startsWith("limit_") }.forEach { edit.remove(it) }
+                        limits.forEach { (pkg, minutes) ->
+                            if (pkg is String && minutes is Number && minutes.toInt() > 0) {
+                                edit.putInt("limit_$pkg", minutes.toInt())
+                            }
+                        }
+                        edit.apply()
+                        result.success(null)
+                    }
                     "getLockBackgroundPath" -> result.success(lockBackgroundFile().takeIf { it.exists() }?.absolutePath)
                     "clearLockBackground" -> {
                         lockBackgroundFile().delete()

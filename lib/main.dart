@@ -314,6 +314,7 @@ class _LauncherState extends State<Launcher>
         _showAlphabetHint = showAlphabetHint;
       });
       native.invokeMethod('setShowWhenLocked', loadedPrefs.minimalLockScreen);
+      native.invokeMethod('setDailyAppLimits', loadedPrefs.dailyAppLimits);
       _syncSkyAnimation();
       if (!_guidePrompted &&
           !(prefs.getBool('seen_onboarding_guide') ?? false) &&
@@ -493,9 +494,11 @@ class _LauncherState extends State<Launcher>
           prefs: userPrefs,
           isDefaultLauncher: isDefaultLauncher,
           hiddenApps: apps.where((a) => hidden.contains(a['id'])).toList(),
+          apps: apps,
           onChanged: (next) {
             setState(() => userPrefs = next);
             native.invokeMethod('setShowWhenLocked', next.minimalLockScreen);
+            native.invokeMethod('setDailyAppLimits', next.dailyAppLimits);
             _syncSkyAnimation();
           },
           onUnhideApp: (id) {

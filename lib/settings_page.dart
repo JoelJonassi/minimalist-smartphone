@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'design_system.dart';
@@ -21,6 +22,7 @@ class LauncherPrefs {
     this.leftHanded = false,
     this.showAlphabet = true,
     this.minimalLockScreen = true,
+    this.dailyAppLimits = const {},
   });
 
   final String seasonMode;
@@ -40,6 +42,7 @@ class LauncherPrefs {
   final bool leftHanded;
   final bool showAlphabet;
   final bool minimalLockScreen;
+  final Map<String, int> dailyAppLimits;
 
   static String _migrateAtmosphere(String? raw, String fallback) {
     if (raw == 'winter') return 'snow';
@@ -69,7 +72,19 @@ class LauncherPrefs {
         leftHanded: p.getBool('pref_left_handed') ?? false,
         showAlphabet: p.getBool('pref_show_alphabet') ?? true,
         minimalLockScreen: p.getBool('pref_minimal_lock_screen') ?? true,
+        dailyAppLimits: _readDailyAppLimits(
+          p.getString('pref_daily_app_limits'),
+        ),
       );
+
+  static Map<String, int> _readDailyAppLimits(String? raw) {
+    if (raw == null) return const {};
+    try {
+      return Map<String, int>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return const {};
+    }
+  }
 
   Future<void> save() async {
     final p = await SharedPreferences.getInstance();
@@ -90,6 +105,7 @@ class LauncherPrefs {
     await p.setBool('pref_left_handed', leftHanded);
     await p.setBool('pref_show_alphabet', showAlphabet);
     await p.setBool('pref_minimal_lock_screen', minimalLockScreen);
+    await p.setString('pref_daily_app_limits', jsonEncode(dailyAppLimits));
   }
 
   LauncherPrefs copyWith({
@@ -110,6 +126,7 @@ class LauncherPrefs {
     bool? leftHanded,
     bool? showAlphabet,
     bool? minimalLockScreen,
+    Map<String, int>? dailyAppLimits,
   }) => LauncherPrefs(
     seasonMode: seasonMode ?? this.seasonMode,
     lockAtmosphere: lockAtmosphere ?? this.lockAtmosphere,
@@ -128,6 +145,7 @@ class LauncherPrefs {
     leftHanded: leftHanded ?? this.leftHanded,
     showAlphabet: showAlphabet ?? this.showAlphabet,
     minimalLockScreen: minimalLockScreen ?? this.minimalLockScreen,
+    dailyAppLimits: dailyAppLimits ?? this.dailyAppLimits,
   );
 }
 
@@ -137,6 +155,7 @@ class SettingsPage extends StatefulWidget {
     required this.prefs,
     required this.isDefaultLauncher,
     required this.hiddenApps,
+    required this.apps,
     required this.onChanged,
     required this.onUnhideApp,
     required this.onOpenHomeSettings,
@@ -156,6 +175,7 @@ class SettingsPage extends StatefulWidget {
   final LauncherPrefs prefs;
   final bool isDefaultLauncher;
   final List<Map<String, String>> hiddenApps;
+  final List<Map<String, String>> apps;
   final ValueChanged<LauncherPrefs> onChanged;
   final ValueChanged<String> onUnhideApp;
   final VoidCallback onOpenHomeSettings;
@@ -500,6 +520,7 @@ class _SettingsPageState extends State<SettingsPage>
             subtitle: 'Graphs for screen time, unlocks, and scroll distance',
             onTap: widget.onOpenMetrics,
           ),
+          _dailyLimitsCard(),
           _toggleCard(
             'Minimalist lock screen',
             'Show matching clock and weather when locked',
@@ -658,6 +679,68 @@ class _SettingsPageState extends State<SettingsPage>
           ),
         ],
       ],
+    );
+  }
+
+  Widget _dailyLimitsCard() {
+    final candidates = widget.apps
+        .where((a) => a['protected'] != 'true')
+        .take(30)
+        .toList();
+    const options = <int, String>{
+      15: '15 min',
+      30: '30 min',
+      60: '1 hour',
+      120: '2 hours',
+      240: '4 hours',
+    };
+    return dCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          dText('Daily app limits', size: 16, weight: FontWeight.w700),
+          const SizedBox(height: 4),
+          dText(
+            'Block an app for the rest of today after its limit.',
+            size: 13,
+            color: kMuted,
+          ),
+          const SizedBox(height: 8),
+          for (final app in candidates)
+            Row(
+              children: [
+                Expanded(
+                  child: dText(
+                    app['name'] ?? app['id'] ?? '',
+                    size: 14,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                PopupMenuButton<int>(
+                  tooltip: 'Set daily limit',
+                  onSelected: (minutes) {
+                    final next = Map<String, int>.from(_prefs.dailyAppLimits);
+                    next[app['id']!] = minutes;
+                    _update(_prefs.copyWith(dailyAppLimits: next));
+                  },
+                  itemBuilder: (_) => options.entries
+                      .map(
+                        (entry) => PopupMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                      )
+                      .toList(),
+                  child: Text(
+                    options[_prefs.dailyAppLimits[app['id']]] ?? 'Off',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
